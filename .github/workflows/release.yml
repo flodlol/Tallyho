@@ -1,18 +1,22 @@
-# Builds installers for Windows and macOS when a version tag (v*) is pushed,
-# and attaches them to one draft GitHub release.
+# Builds and signs installers when a maintainer pushes a version tag (v*).
+# Hardening: tag-only trigger, no PR/fork triggers, actions pinned to SHAs,
+# least-privilege tokens per job, no build caches in signing jobs (no cache
+# poisoning), Apple secrets only in the protected `macos-release` environment.
 name: Release
 
 on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   # Create the draft once, so parallel build jobs can't each create their own.
   create-release:
+    if: github.repository == 'flodlol/Tallyho' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       id: ${{ steps.make.outputs.id }}
     steps:
@@ -21,80 +25,33 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          # Reuse a draft for this tag if one exists; otherwise create it. The id comes
-          # straight from the API response, so it can't be lost to listing delays.
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "[.[] | select(.tag_name == \"$TAG\" and .draft)][0].id // empty")
           if [ -z "$id" ]; then
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
               -f tag_name="$TAG" -f name="Tallyho $TAG" -F draft=true \
-              -f body="See CHANGELOG.md for what changed. Windows: run the .exe installer. macOS: open the .dmg (the app isn't notarized yet; right-click → Open the first time)." \
+              -f body="See CHANGELOG.md for what changed. Windows: run the .exe installer. macOS: open the .dmg." \
               --jq .id)
           fi
           test -n "$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
-  build:
+  windows:
     needs: create-release
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            args: ""
-          - platform: macos-latest
-            args: "--target aarch64-apple-darwin"
-          - platform: macos-latest
-            args: "--target x86_64-apple-darwin"
-    runs-on: ${{ matrix.platform }}
-    env:
-      # Set these repository secrets to sign + notarize the Mac app and embed the widget.
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    runs-on: windows-latest
+    permissions:
+      contents: write # upload release assets
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Build and sign the macOS widget
-        if: matrix.platform == 'macos-latest' && env.APPLE_TEAM_ID != ''
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: bash scripts/macos-widget.sh "${{ matrix.args }}"
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-
-      - uses: swatinem/rust-cache@v2
-
-      - name: Install app tooling
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Install app tooling (lockfile only)
         working-directory: app
-        run: npm install
-
-      # Signed + notarized Mac build (when the Apple secrets are set).
-      - uses: tauri-apps/tauri-action@v0
-        if: matrix.platform == 'macos-latest' && env.APPLE_TEAM_ID != ''
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-        with:
-          projectPath: app
-          releaseId: ${{ needs.create-release.outputs.id }}
-          includeUpdaterJson: true
-          args: ${{ matrix.args }} ${{ env.EXTRA_TAURI_ARGS }}
-
-      # Windows, and unsigned Mac builds while the Apple secrets aren't set.
-      - uses: tauri-apps/tauri-action@v0
-        if: matrix.platform != 'macos-latest' || env.APPLE_TEAM_ID == ''
+        run: npm ci --ignore-scripts
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs the update bundles; the app only installs updates signed with this key.
@@ -104,15 +61,78 @@ jobs:
           projectPath: app
           releaseId: ${{ needs.create-release.outputs.id }}
           includeUpdaterJson: true
-          args: ${{ matrix.args }}
+
+  macos:
+    needs: create-release
+    runs-on: macos-latest
+    # Apple credentials live only in this environment: it needs your approval and
+    # only accepts v* tags (configure in Settings → Environments).
+    environment: macos-release
+    permissions:
+      contents: write # upload release assets
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install app tooling (lockfile only)
+        working-directory: app
+        run: npm ci --ignore-scripts
+
+      - name: Build and sign the macOS widget
+        if: env.APPLE_TEAM_ID != ''
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: bash scripts/macos-widget.sh "${{ matrix.target }}"
+
+      - name: Build, sign and notarize
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: app
+          releaseId: ${{ needs.create-release.outputs.id }}
+          includeUpdaterJson: true
+          args: --target ${{ matrix.target }} ${{ env.EXTRA_TAURI_ARGS }}
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/widget-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/widget.entitlements"
 
   widget:
     # The Windows Widget Board provider, as a zip to register with install-widget.ps1.
     needs: create-release
     runs-on: windows-latest
+    permissions:
+      contents: write # upload release asset
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 8.0.x
       - name: Build widget package
