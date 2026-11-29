@@ -5,7 +5,6 @@ node_modules/
 app/src-tauri/gen/
 *.xcodeproj/
 .DS_Store
-app/package-lock.json
 widgets/macos/build/
 app/src-tauri/entitlements.mac.plist
 app/src-tauri/tauri.macos-widget.conf.json

@@ -11,16 +11,24 @@ ARCH="x86_64"
 [[ "${1:-}" == *aarch64* ]] && ARCH="arm64"
 GROUP="${APPLE_TEAM_ID}.tallyho"
 
-# Import the signing certificate into a temporary keychain.
+# Never echo commands (would print secrets) and always clean up signing material.
+set +x
 KEYCHAIN="$RUNNER_TEMP/widget-signing.keychain-db"
+CERT="$RUNNER_TEMP/cert.p12"
+cleanup() { rm -f "$CERT"; }
+trap cleanup EXIT
+
+# Import the signing certificate into a temporary keychain (deleted by the workflow's cleanup step).
 KC_PASS="$(uuidgen)"
-echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+umask 077
+printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERT"
 security create-keychain -p "$KC_PASS" "$KEYCHAIN"
 security set-keychain-settings -lut 21600 "$KEYCHAIN"
 security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
-security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+security import "$CERT" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$KEYCHAIN" >/dev/null
+rm -f "$CERT"
 security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KEYCHAIN" >/dev/null
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KEYCHAIN" >/dev/null 2>&1
 
 # Build the extension (unsigned), then sign it ourselves with the App Group entitlement.
 brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
