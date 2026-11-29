@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- Link devices over Wi-Fi: other computers running Tallyho on the same network show up in Settings → Devices. Click Link, check that both show the same 6-digit code, and accept. From then on they share usage every minute while on the same network (signed and encrypted). The shared-folder sync is still there as an alternative.
+- Windows widgets: meters and charts are drawn larger and fill the widget width.
+
 ## 0.1.4
 
 - Windows widget picker now shows the Tallyho icon and a preview for every widget type (the images weren't being packaged).

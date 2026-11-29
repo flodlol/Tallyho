@@ -796,7 +796,60 @@ $("#providers-list").addEventListener("change", async e => {
 });
 
 // ------------------------------------------------------------------ settings
+// ------------------------------------------------------------------ devices: link over Wi-Fi
+const DEVICE_ICON = ["...........", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "###########", "....###....", "..#######..", "...........", "..........."];
+let lanTimer = null;
+async function renderLan() {
+  let s;
+  try { s = await invoke("lan_status"); } catch (e) { $("#lan").innerHTML = `<p class="note">${esc(e)}</p>`; return; }
+  state.lan = s;
+  renderLanBanner(s);
+  const el = $("#lan"); if (!el) return;
+  const linked = new Set(s.peers.map(p => p.id));
+  const waiting = Object.fromEntries(s.outgoing.map(o => [o.id, o]));
+  const row = (icon, name, sub, actions) => `<div class="dev">${pix(icon)}<div class="nm"><b>${name}</b><span>${sub}</span></div><div class="acts">${actions}</div></div>`;
+  const rows = [row(DEVICE_ICON, esc(s.name) + ' <span class="note">(this device)</span>', `visible to your other devices on this network`, "")];
+  for (const p of s.peers) {
+    const seen = p.last_sync ? `synced ${ago(p.last_sync)}` : "not synced yet";
+    rows.push(row(DEVICE_ICON, esc(p.name), `<i class="dot${p.online ? " on" : ""}"></i>${p.online ? "on this network" : "not on this network"} · ${seen}`,
+      `<button type="button" class="btn danger" data-unlink="${esc(p.id)}">Unlink</button>`));
+  }
+  for (const n of s.nearby.filter(n => !linked.has(n.id))) {
+    const w = waiting[n.id];
+    rows.push(row(DEVICE_ICON, esc(n.name), w ? `Check that <b>${esc(n.name)}</b> shows the same code, then accept there` : "found on this network",
+      w ? `<span class="code">${esc(w.code)}</span><button type="button" class="btn" data-cancel="${esc(n.id)}">Cancel</button>`
+        : `<button type="button" class="btn primary" data-link="${esc(n.id)}">Link</button>`));
+  }
+  if (!s.nearby.filter(n => !linked.has(n.id)).length && !s.peers.length)
+    rows.push(`<p class="note" style="padding:10px 0">No other devices found yet. Open Tallyho on your other computer, on the same Wi-Fi.</p>`);
+  if (s.error) rows.push(`<p class="note">${esc(s.error)}</p>`);
+  el.innerHTML = `<div class="devs">${rows.join("")}</div>`;
+}
+function renderLanBanner(s) {
+  const b = $("#lan-banner"), r = s.incoming?.[0];
+  if (!r) { b.hidden = true; return; }
+  b.hidden = false;
+  b.innerHTML = `<span><b>${esc(r.name)}</b> wants to link. Does it show this code?</span><span class="code">${esc(r.code)}</span><span class="grow"></span>
+    <button class="btn" data-decline="${esc(r.id)}">No, ignore</button><button class="btn primary" data-accept="${esc(r.id)}">Yes, link</button>`;
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-link],[data-cancel],[data-unlink],[data-accept],[data-decline]"); if (!t) return;
+  e.preventDefault();
+  try {
+    if (t.dataset.link) { t.disabled = true; await invoke("lan_link", { id: t.dataset.link }); }
+    else if (t.dataset.cancel) await invoke("lan_decline", { id: t.dataset.cancel });
+    else if (t.dataset.unlink) await invoke("lan_unlink", { id: t.dataset.unlink });
+    else if (t.dataset.accept) { t.disabled = true; await invoke("lan_accept", { id: t.dataset.accept }); $("#status").textContent = "linked"; }
+    else if (t.dataset.decline) await invoke("lan_decline", { id: t.dataset.decline });
+  } catch (err) { $("#status").textContent = String(err); }
+  renderLan();
+});
+T?.event.listen("lan", ev => { renderLan(); if (ev.payload === "synced") load(); });
+setInterval(() => { if (state.page === "settings" || !$("#lan-banner").hidden || state.lan?.outgoing?.length) renderLan(); }, 3000);
+setTimeout(renderLan, 1500);
+
 async function renderSettings() {
+  renderLan();
   const cfg = state.cfg = await invoke("get_config");
   const f = $("#settings-form");
   f.device_name.value = cfg.device_name;

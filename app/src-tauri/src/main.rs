@@ -13,10 +13,14 @@ use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tallyho_core::aggregate::{self, Filter};
 use tallyho_core::config::Config;
 use tallyho_core::snapshot::{human_tokens, Snapshot};
+use std::sync::OnceLock;
+use tallyho_core::lan::Lan;
 use tallyho_core::Engine;
 
 struct App {
     eng: Arc<Mutex<Engine>>,
+    /// Wi-Fi linking; set once the app has started (needs the app handle).
+    lan: Arc<OnceLock<Lan>>,
 }
 
 type Res<T> = Result<T, String>;
@@ -130,6 +134,9 @@ fn get_config(st: State<App>) -> Res<Config> {
 #[tauri::command]
 fn save_config(app: AppHandle, st: State<App>, cfg: Config) -> Res<()> {
     cfg.save().map_err(e)?;
+    if let Some(l) = st.lan.get() {
+        l.set_name(&cfg.device_name);
+    }
     let eng = st.eng.clone();
     std::thread::spawn(move || {
         if let Ok(mut g) = eng.lock() {
@@ -141,10 +148,52 @@ fn save_config(app: AppHandle, st: State<App>, cfg: Config) -> Res<()> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- Wi-Fi linking
+fn lan(st: &State<App>) -> Res<Lan> {
+    st.lan.get().cloned().ok_or_else(|| "Wi-Fi linking isn't running on this device.".to_string())
+}
+
+#[tauri::command]
+fn lan_status(st: State<App>) -> Res<Value> {
+    Ok(json!(lan(&st)?.status()))
+}
+
+#[tauri::command]
+async fn lan_link(st: State<'_, App>, id: String) -> Res<String> {
+    let l = lan(&st)?;
+    tauri::async_runtime::spawn_blocking(move || l.link(&id)).await.map_err(e)?.map_err(e)
+}
+
+#[tauri::command]
+async fn lan_accept(app: AppHandle, st: State<'_, App>, id: String) -> Res<()> {
+    let l = lan(&st)?;
+    let eng = st.eng.clone();
+    tauri::async_runtime::spawn_blocking(move || l.accept(&id)).await.map_err(e)?.map_err(e)?;
+    std::thread::spawn(move || cycle(&app, &eng, false));
+    Ok(())
+}
+
+#[tauri::command]
+fn lan_decline(st: State<App>, id: String) -> Res<()> {
+    lan(&st)?.decline(&id);
+    Ok(())
+}
+
+#[tauri::command]
+fn lan_unlink(st: State<App>, id: String) -> Res<()> {
+    lan(&st)?.unlink(&id).map_err(e)
+}
+
 #[tauri::command]
 fn refresh(app: AppHandle, st: State<App>) -> Res<()> {
     let eng = st.eng.clone();
-    std::thread::spawn(move || cycle(&app, &eng, true));
+    let lan = st.lan.clone();
+    std::thread::spawn(move || {
+        if let Some(l) = lan.get() {
+            l.sync_all();
+        }
+        cycle(&app, &eng, true)
+    });
     Ok(())
 }
 
@@ -216,7 +265,9 @@ fn show_main(app: &AppHandle) {
 
 fn main() {
     let engine = Engine::open().expect("failed to open database");
+    let (db_path, device_id, device_name) = (tallyho_core::paths::db_path(), engine.cfg.device_id.clone(), engine.cfg.device_name.clone());
     let eng = Arc::new(Mutex::new(engine));
+    let lan_cell: Arc<OnceLock<Lan>> = Arc::new(OnceLock::new());
     let start_hidden = std::env::args().any(|a| a == "--hidden");
 
     tauri::Builder::default()
@@ -230,8 +281,8 @@ fn main() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
-        .manage(App { eng: eng.clone() })
-        .invoke_handler(tauri::generate_handler![repo_stars, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh])
+        .manage(App { eng: eng.clone(), lan: lan_cell.clone() })
+        .invoke_handler(tauri::generate_handler![repo_stars, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -263,11 +314,42 @@ fn main() {
                 show_main(&handle);
             }
 
+            // Wi-Fi linking: tell the UI (and the user) about requests and syncs.
+            let lan_app = handle.clone();
+            let lan_for_events = lan_cell.clone();
+            let eng_for_events = eng.clone();
+            let on_event: Box<dyn Fn(&str, &str) + Send + Sync> = Box::new(move |kind, text| {
+                if kind == "linked" {
+                    // Pull the new device's usage right away instead of at the next minute.
+                    let (l, app, eng) = (lan_for_events.clone(), lan_app.clone(), eng_for_events.clone());
+                    std::thread::spawn(move || {
+                        if let Some(l) = l.get() {
+                            l.sync_all();
+                        }
+                        cycle(&app, &eng, false);
+                    });
+                }
+                if kind == "pair-request" {
+                    use tauri_plugin_notification::NotificationExt;
+                    let _ = lan_app.notification().builder().title("Link a device").body(format!("{text} wants to link with Tallyho. Open Tallyho to compare the code.")).show();
+                }
+                let _ = lan_app.emit("lan", kind);
+            });
+            match Lan::start(db_path.clone(), device_id.clone(), device_name.clone(), on_event) {
+                Ok(l) => { let _ = lan_cell.set(l); }
+                Err(err) => eprintln!("wi-fi linking unavailable: {err}"),
+            }
+
             // Background loop: scan every minute, limits every 5 minutes.
             let eng = eng.clone();
+            let lan_bg = lan_cell.clone();
             std::thread::spawn(move || {
                 let mut n: u64 = 0;
                 loop {
+                    // Pull new usage from linked devices on this network first, so the snapshot includes it.
+                    if let Some(l) = lan_bg.get() {
+                        l.sync_all();
+                    }
                     cycle(&handle, &eng, n % 5 == 0);
                     n += 1;
                     std::thread::sleep(Duration::from_secs(60));

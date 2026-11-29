@@ -426,3 +426,21 @@ small { color: var(--ink-2); font-size: 12px; max-width: 72ch; }
 .star b { font-family: var(--px); font-size: 11px; font-weight: 400; -webkit-font-smoothing: none; border-left: 1px solid var(--ink-2); padding: 0 10px; display: inline-flex; align-items: center; }
 .star:hover { background: var(--hover); }
 .star svg { fill: currentColor; shape-rendering: crispEdges; display: block; }
+
+/* ---------------------------------------------------------------- devices (wi-fi linking) */
+.settings .set-devices { grid-column: 1 / -1; }
+.devs { display: flex; flex-direction: column; border-top: 1px solid var(--rule); max-width: 900px; }
+.dev { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.dev .ico svg { fill: var(--ink-2); }
+.dev .nm { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dev .nm span { font-size: 12px; color: var(--ink-2); }
+.dev .acts { display: flex; gap: 8px; align-items: center; }
+.dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--ink-2); vertical-align: 1px; }
+.dot.on { background: var(--c-opencode); }
+.code { font-family: var(--px); font-size: 22px; line-height: 22px; -webkit-font-smoothing: none; letter-spacing: 1px; }
+.other-sync { margin-top: 8px; max-width: 900px; }
+.other-sync summary { cursor: pointer; font-size: 12px; color: var(--ink-2); padding: 6px 0; }
+.other-sync summary:hover { color: var(--ink); }
+.other-sync .field { margin-top: 10px; }
+.lan-banner { display: flex; align-items: center; gap: 16px; padding: 12px var(--gutter); border-bottom: 1px solid var(--ink); background: var(--hover); }
+.lan-banner .grow { flex: 1; }
