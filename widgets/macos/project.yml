@@ -1,5 +1,9 @@
-# Generate the Xcode project on a Mac:  brew install xcodegen && xcodegen
-# Then open TallyhoWidget.xcodeproj, set your Team on both targets, and Run.
+# The macOS widget (WidgetKit extension). Release builds embed it in Tallyho.app
+# (see .github/workflows/release.yml). To work on it locally on a Mac:
+#   brew install xcodegen
+#   APP_GROUP=<TEAMID>.tallyho xcodegen && open TallyhoWidget.xcodeproj
+# The App Group must match the one Tallyho writes its snapshot to
+# (TALLYHO_APP_GROUP when Tallyho is built; "<TEAMID>.tallyho" for releases).
 name: TallyhoWidget
 options:
   bundleIdPrefix: app.tallyho
@@ -7,15 +11,20 @@ options:
     macOS: "14.0"
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.9"
     CODE_SIGN_STYLE: Automatic
+    APP_GROUP: ${APP_GROUP}
 targets:
+  # Optional stand-alone host for local development; releases use Tallyho.app as the host.
   TallyhoWidgetHost:
     type: application
     platform: macOS
     sources: [WidgetHost]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tallyho.dev-host
     info:
       path: WidgetHost/Info.plist
       properties:
@@ -25,21 +34,27 @@ targets:
       path: WidgetHost/Host.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.security.application-groups: [group.app.tallyho]
+        com.apple.security.application-groups: [$(APP_GROUP)]
     dependencies:
       - target: TallyhoWidgetExtension
   TallyhoWidgetExtension:
     type: app-extension
     platform: macOS
     sources: [TallyhoWidget]
+    settings:
+      base:
+        # Must sit under Tallyho's bundle id (app.tallyho) to be embedded in it.
+        PRODUCT_BUNDLE_IDENTIFIER: app.tallyho.widget
+        PRODUCT_NAME: TallyhoWidget
     info:
       path: TallyhoWidget/Info.plist
       properties:
         CFBundleDisplayName: Tallyho
+        TallyhoAppGroup: $(APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: TallyhoWidget/Widget.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.security.application-groups: [group.app.tallyho]
+        com.apple.security.application-groups: [$(APP_GROUP)]

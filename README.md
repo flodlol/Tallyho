@@ -49,6 +49,7 @@ No accounts. No uploads. No tracking.
 - **All your devices** — Link your computers over Wi-Fi once (compare a 6-digit code); they share usage whenever they are on the same network
 - **Widgets** — Windows 11 Widget Board and macOS desktop widgets, plus a tray / menu-bar total
 - **Updates itself** — Signed updates from GitHub releases, installed with one click
+- **Add past usage** — Type in usage Tallyho can't see, like from before you installed it
 - **Light and dark** — Follows your system
 
 ---
@@ -73,12 +74,18 @@ Then open the Widget Board (Win+W) → **+** → Tallyho → "Token usage".
 
 ### macOS widget
 
-```sh
-brew install xcodegen
-cd widgets/macos && xcodegen && open TallyhoWidget.xcodeproj
-```
+Signed releases include the widget: right-click the desktop → **Edit Widgets** → Tallyho. Tallyho lives in the menu bar and, if you like, the Dock (Settings → This device).
 
-Set your team on both targets, keep the App Group `group.app.tallyho`, run the host app once, then add "Token usage" from the widget gallery.
+To build signed releases yourself, add these repository secrets; the release workflow then signs and notarizes the app and embeds the widget:
+
+| Secret | What it is |
+|--------|-----------|
+| `APPLE_TEAM_ID` | Your 10-character Team ID |
+| `APPLE_CERTIFICATE` | Your **Developer ID Application** certificate exported as `.p12`, base64-encoded |
+| `APPLE_CERTIFICATE_PASSWORD` | The password you gave the `.p12` |
+| `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | Your Apple ID email (for notarization) |
+| `APPLE_PASSWORD` | An app-specific password from account.apple.com |
 
 ---
 
@@ -129,7 +136,7 @@ Logs are read incrementally (byte offsets for JSONL, row cursors for SQLite), de
 
 ### Costs
 
-"API value" uses the public [LiteLLM](https://github.com/BerriAI/litellm) price list. It shows what your usage would cost at list prices, not what your plan costs.
+"API value" uses the public [LiteLLM](https://github.com/BerriAI/litellm) price list. It shows what your usage would cost at list prices, not what your plan costs. Each call is valued at the price of its own day and keeps that value, so later price changes never rewrite history. Click any amount to blur them all, e.g. when sharing your screen.
 
 ---
 

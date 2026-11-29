@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6
+
+- Linked devices now also share their accounts' limits and reset times, so an account that only lives on your Mac shows up on your PC (and the other way round). Folder sync carries them too.
+- Usage keeps the API value of its own day: later price-list changes no longer rewrite past costs. Only calls that had no price yet get filled in.
+- Click any dollar amount to blur them all (remembered).
+- Settings → Add past usage: type in usage Tallyho can't see, as a total or with the input/output split.
+- macOS: choose whether Tallyho also sits in the Dock (it's always in the menu bar); clicking the Dock icon reopens the window.
+- macOS widget: signed releases now build the widget into Tallyho.app and notarize the app (needs the Apple secrets described in the README).
+
 ## 0.1.5
 
 - Link devices over Wi-Fi: other computers running Tallyho on the same network show up in Settings → Devices. Click Link, check that both show the same 6-digit code, and accept. From then on they share usage every minute while on the same network (signed and encrypted). The shared-folder sync is still there as an alternative.

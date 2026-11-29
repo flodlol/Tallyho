@@ -30,7 +30,9 @@ struct Snapshot: Codable {
 }
 
 enum Store {
-    static let group = "group.app.tallyho"
+    /// Set at build time (Info.plist TallyhoAppGroup = "<TEAMID>.tallyho" on release builds).
+    static let group = (Bundle.main.object(forInfoDictionaryKey: "TallyhoAppGroup") as? String)
+        .flatMap { $0.isEmpty || $0.hasPrefix("$(") ? nil : $0 } ?? "group.app.tallyho"
     static func load() -> Snapshot? {
         guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group),
               let data = try? Data(contentsOf: dir.appendingPathComponent("snapshot.json")) else { return nil }

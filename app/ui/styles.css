@@ -444,3 +444,17 @@ small { color: var(--ink-2); font-size: 12px; max-width: 72ch; }
 .other-sync .field { margin-top: 10px; }
 .lan-banner { display: flex; align-items: center; gap: 16px; padding: 12px var(--gutter); border-bottom: 1px solid var(--ink); background: var(--hover); }
 .lan-banner .grow { flex: 1; }
+
+/* ---------------------------------------------------------------- hide money (click any amount) */
+.money { cursor: pointer; transition: filter .15s ease-out; }
+body.hide-money .money { filter: blur(7px); }
+@media (prefers-reduced-motion: reduce) { .money { transition: none; } }
+
+/* ---------------------------------------------------------------- manual usage */
+.settings .set-manual { grid-column: 1 / -1; }
+.manual-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 14px; max-width: 1100px; margin: 6px 0 14px; }
+.manual-form .wide { grid-column: 1 / -1; }
+.manual-form .pick, .manual-form .pick select { width: 100%; }
+.manual-split { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 14px; margin-top: 10px; }
+.manual-form details summary { cursor: pointer; font-size: 12px; color: var(--ink-2); }
+.manual-actions { display: flex; align-items: center; gap: 12px; }

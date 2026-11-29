@@ -40,6 +40,12 @@ fn discover_link_and_sync() {
             .unwrap();
         }
         c.execute("INSERT INTO session_meta(provider,session_id,title) VALUES('claude','s1','hello world')", []).unwrap();
+        // An account that only lives on device A.
+        c.execute(
+            "INSERT INTO limits(id,provider,account,key,label,used_percent,resets_at,fetched_at) VALUES('claude:work:5h','claude','work','5h','5-hour',42.0,9999999999999,1)",
+            [],
+        )
+        .unwrap();
     }
     let events = Arc::new(Mutex::new(Vec::<String>::new()));
     let ev = |log: Arc<Mutex<Vec<String>>>, who: &'static str| -> Box<dyn Fn(&str, &str) + Send + Sync> {
@@ -66,6 +72,8 @@ fn discover_link_and_sync() {
     let title: String = c.query_row("SELECT title FROM session_meta WHERE session_id='s1'", [], |r| r.get(0)).unwrap();
     assert_eq!(count, 5000);
     assert_eq!(title, "hello world");
+    let pct: f64 = c.query_row("SELECT used_percent FROM limits WHERE id='claude:work:5h'", [], |r| r.get(0)).unwrap();
+    assert_eq!(pct, 42.0, "limits of accounts on the other device come across");
     // Second sync only fetches what's new.
     assert_eq!(b.sync_all(), 0);
     println!("events: {:?}", events.lock().unwrap());

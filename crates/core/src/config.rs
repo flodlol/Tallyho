@@ -134,6 +134,9 @@ pub struct Config {
     /// Detected Claude config dirs the user removed; not re-added by detection.
     #[serde(default)]
     pub ignored_claude_dirs: Vec<PathBuf>,
+    /// macOS: also show Tallyho in the Dock (it is always in the menu bar).
+    #[serde(default = "yes")]
+    pub show_in_dock: bool,
 }
 
 fn default_gh_cmd() -> String {
@@ -187,6 +190,7 @@ impl Config {
             notifications: Notifications::default(),
             disabled_providers: vec![],
             ignored_claude_dirs: vec![],
+            show_in_dock: true,
         }
     }
 

@@ -32,7 +32,14 @@ function fmtTok(n) {
   if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + "K";
   return String(Math.round(n));
 }
-const fmtUsd = n => "$" + (n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Every amount is a .money span: clicking any of them blurs them all (handy when sharing your screen).
+const fmtUsd = n => `<span class="money" title="Click to hide or show amounts">$${(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
+document.body.classList.toggle("hide-money", !!localStorage.getItem("hideMoney"));
+document.addEventListener("click", e => {
+  if (!e.target.closest(".money")) return;
+  const on = document.body.classList.toggle("hide-money");
+  localStorage.setItem("hideMoney", on ? "1" : "");
+});
 const fmtInt = n => (n || 0).toLocaleString("en-US");
 function fmtDur(ms) {
   const s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
@@ -848,6 +855,48 @@ T?.event.listen("lan", ev => { renderLan(); if (ev.payload === "synced") load();
 setInterval(() => { if (state.page === "settings" || !$("#lan-banner").hidden || state.lan?.outgoing?.length) renderLan(); }, 3000);
 setTimeout(renderLan, 1500);
 
+// ------------------------------------------------------------------ manual usage
+async function renderManual() {
+  const sel = $('#manual-form [data-m="provider"]');
+  if (!sel.options.length) sel.innerHTML = TOOL_ORDER.map(p => `<option value="${p}">${NAMES[p]}</option>`).join("");
+  const date = $('#manual-form [data-m="date"]');
+  if (!date.value) date.value = new Date().toISOString().slice(0, 10);
+  // Suggestions from what Tallyho already knows.
+  const d = state.data;
+  if (d) {
+    $("#acct-list").innerHTML = [...new Set(d.accounts.map(a => a.key.split(":")[1]))].map(a => `<option value="${esc(a)}">`).join("");
+    $("#model-list").innerHTML = d.models.filter(m => !m.key.startsWith("(")).map(m => `<option value="${esc(m.key)}">`).join("");
+  }
+  const rows = await invoke("manual_list");
+  $("#manual-table").innerHTML = rows.length
+    ? `<thead><tr><th>Day</th><th>Tool</th><th>Model</th><th>Note</th><th class="n">Tokens</th><th class="n">API value</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+        <td>${esc(new Date(r.ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }))}</td>
+        <td>${sq(toolVar(r.provider))}${acctName(r.provider, r.account)}</td><td>${esc(r.model || "–")}</td><td>${esc(r.note || "")}</td>
+        <td class="n">${fmtTok(r.tokens)}</td><td class="n">${r.cost != null ? fmtUsd(r.cost) : "–"}</td>
+        <td class="n"><button type="button" class="btn danger" data-manual-del="${esc(r.id)}">Remove</button></td></tr>`).join("")}</tbody>`
+    : "";
+}
+$("#manual-add").onclick = async () => {
+  const v = k => $(`#manual-form [data-m="${k}"]`).value.trim();
+  const num = k => Math.max(0, Math.round(+v(k) || 0));
+  const entry = {
+    date: v("date"), provider: v("provider"), account: v("account"), model: v("model") || null, project: null,
+    input: num("input"), output: num("output"), cache_read: num("cache_read"), cache_write: num("cache_write"),
+    total: num("total"), cost: v("cost") ? +v("cost") : null, note: v("note") || null,
+  };
+  try {
+    await invoke("manual_add", { entry });
+    $("#manual-note").textContent = "Added.";
+    ["total", "cost", "note", "input", "output", "cache_read", "cache_write"].forEach(k => $(`#manual-form [data-m="${k}"]`).value = "");
+    renderManual();
+  } catch (e) { $("#manual-note").textContent = String(e); }
+};
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-manual-del]"); if (!b) return;
+  await invoke("manual_delete", { id: b.dataset.manualDel });
+  renderManual();
+});
+
 async function renderSettings() {
   renderLan();
   const cfg = state.cfg = await invoke("get_config");
@@ -856,6 +905,9 @@ async function renderSettings() {
   f.sync_dir.value = cfg.sync_dir || "";
   f.total_period.value = cfg.menubar.total_period;
   f.fetch_limits.checked = cfg.fetch_limits;
+  f.show_in_dock.checked = cfg.show_in_dock !== false;
+  invoke("app_info").then(i => $$(".mac-only").forEach(x => x.hidden = i.os !== "macos")).catch(() => { });
+  renderManual();
   f.notify_enabled.checked = cfg.notifications.enabled;
   f.notify_resets.checked = cfg.notifications.resets;
   f.notify_threshold.value = cfg.notifications.threshold;
@@ -894,6 +946,8 @@ $("#settings-form").addEventListener("submit", async ev => {
   cfg.menubar.total_period = f.total_period.value;
   cfg.menubar.limits = $$("#limit-picks input:checked").map(i => i.value);
   cfg.fetch_limits = f.fetch_limits.checked;
+  cfg.show_in_dock = f.show_in_dock.checked;
+  invoke("set_dock", { show: cfg.show_in_dock }).catch(() => { });
   cfg.notifications = { ...cfg.notifications, enabled: f.notify_enabled.checked, resets: f.notify_resets.checked, threshold: Math.max(50, Math.min(100, +f.notify_threshold.value || 90)) };
   cfg.subscriptions = $$(".sub-row").map(r => {
     const g = k => r.querySelector(`[data-f="${k}"]`).value;
