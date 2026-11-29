@@ -905,7 +905,8 @@ async function renderSettings() {
   f.sync_dir.value = cfg.sync_dir || "";
   f.total_period.value = cfg.menubar.total_period;
   f.fetch_limits.checked = cfg.fetch_limits;
-  f.show_in_dock.checked = cfg.show_in_dock !== false;
+  f.show_in_menubar.checked = !!cfg.show_in_menubar;
+  f.show_in_dock.checked = cfg.show_in_dock !== false || !cfg.show_in_menubar;
   invoke("app_info").then(i => $$(".mac-only").forEach(x => x.hidden = i.os !== "macos")).catch(() => { });
   renderManual();
   f.notify_enabled.checked = cfg.notifications.enabled;
@@ -946,7 +947,9 @@ $("#settings-form").addEventListener("submit", async ev => {
   cfg.menubar.total_period = f.total_period.value;
   cfg.menubar.limits = $$("#limit-picks input:checked").map(i => i.value);
   cfg.fetch_limits = f.fetch_limits.checked;
-  cfg.show_in_dock = f.show_in_dock.checked;
+  cfg.show_in_menubar = f.show_in_menubar.checked;
+  cfg.show_in_dock = f.show_in_dock.checked || !cfg.show_in_menubar; // never hide from both
+  invoke("set_menubar", { show: cfg.show_in_menubar }).catch(() => { });
   invoke("set_dock", { show: cfg.show_in_dock }).catch(() => { });
   cfg.notifications = { ...cfg.notifications, enabled: f.notify_enabled.checked, resets: f.notify_resets.checked, threshold: Math.max(50, Math.min(100, +f.notify_threshold.value || 90)) };
   cfg.subscriptions = $$(".sub-row").map(r => {
@@ -1123,3 +1126,10 @@ T?.event.listen("updated", () => { if (!["settings", "providers"].includes(state
 setInterval(() => { if (!state.snap) return; renderSideFoot(); if (state.page === "overview") renderResets($('.page[data-page="overview"] .resets-host'), state.snap, true); if (state.page === "resets") renderResetsPage(); }, 30_000);
 invoke("get_config").then(c => state.cfg = c).catch(() => { });
 document.fonts.ready.then(() => { load(); if (!localStorage.getItem("onboarded")) showPage("providers"); });
+
+// macOS: keep Tallyho reachable; turning the menu bar off forces the Dock icon on.
+document.addEventListener("change", e => {
+  const f = $("#settings-form");
+  if (e.target === f.show_in_menubar && !f.show_in_menubar.checked) f.show_in_dock.checked = true;
+  if (e.target === f.show_in_dock && !f.show_in_dock.checked && !f.show_in_menubar.checked) f.show_in_menubar.checked = true;
+});
