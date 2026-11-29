@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8
+
+- macOS: the menu bar item is now optional and off by default; Tallyho lives in the Dock. Turn it on under Settings → This device. Tallyho always stays in at least one of the two.
+
 ## 0.1.7
 
 - macOS: signed and notarized by Apple, with the desktop widget built in (right-click the desktop → Edit Widgets → Tallyho). No more "can't be verified" warning.
