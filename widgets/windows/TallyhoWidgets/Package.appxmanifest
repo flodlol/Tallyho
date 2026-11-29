@@ -7,7 +7,7 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 com rescap">
 
-  <Identity Name="Tallyho.Widgets" Publisher="CN=Tallyho" Version="0.1.0.0" />
+  <Identity Name="Tallyho.Widgets" Publisher="CN=Tallyho" Version="0.1.3.0" />
 
   <Properties>
     <DisplayName>Tallyho Widgets</DisplayName>
@@ -53,7 +53,7 @@
                 <Definitions>
                   <Definition Id="Tallyho_Overview"
                     DisplayName="Token usage"
-                    Description="Total tokens, plan limits and when they reset"
+                    Description="Total tokens, the last 14 days and your top limits"
                     AllowMultiple="true"
                     IsCustomizable="false">
                     <Capabilities>
@@ -62,12 +62,57 @@
                       <Capability><Size Name="large" /></Capability>
                     </Capabilities>
                     <ThemeResources>
-                      <Icons>
-                        <Icon Path="Assets\StoreLogo.png" />
-                      </Icons>
-                      <Screenshots>
-                        <Screenshot Path="Assets\Screenshot.png" DisplayAltText="Tallyho widget" />
-                      </Screenshots>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\Screenshot.png" DisplayAltText="Token usage" /></Screenshots>
+                      <DarkMode />
+                      <LightMode />
+                    </ThemeResources>
+                  </Definition>
+                  <Definition Id="Tallyho_Resets"
+                    DisplayName="Limits and resets"
+                    Description="Every plan limit per account and when it comes back"
+                    AllowMultiple="true"
+                    IsCustomizable="false">
+                    <Capabilities>
+                      <Capability><Size Name="small" /></Capability>
+                      <Capability><Size Name="medium" /></Capability>
+                      <Capability><Size Name="large" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\Screenshot.png" DisplayAltText="Limits and resets" /></Screenshots>
+                      <DarkMode />
+                      <LightMode />
+                    </ThemeResources>
+                  </Definition>
+                  <Definition Id="Tallyho_NextReset"
+                    DisplayName="Next reset"
+                    Description="A countdown to the next limit that comes back"
+                    AllowMultiple="true"
+                    IsCustomizable="false">
+                    <Capabilities>
+                      <Capability><Size Name="small" /></Capability>
+                      <Capability><Size Name="medium" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\Screenshot.png" DisplayAltText="Next reset" /></Screenshots>
+                      <DarkMode />
+                      <LightMode />
+                    </ThemeResources>
+                  </Definition>
+                  <Definition Id="Tallyho_Today"
+                    DisplayName="Today"
+                    Description="Today's tokens split by tool"
+                    AllowMultiple="true"
+                    IsCustomizable="false">
+                    <Capabilities>
+                      <Capability><Size Name="small" /></Capability>
+                      <Capability><Size Name="medium" /></Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons><Icon Path="Assets\StoreLogo.png" /></Icons>
+                      <Screenshots><Screenshot Path="Assets\Screenshot.png" DisplayAltText="Today" /></Screenshots>
                       <DarkMode />
                       <LightMode />
                     </ThemeResources>

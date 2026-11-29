@@ -8,7 +8,7 @@ using TallyhoWidgets;
 // Debug: `TallyhoWidgets.exe --print medium` prints the card JSON.
 if (args.Length == 2 && args[0] == "--print")
 {
-    Console.WriteLine(Card.Build(WidgetProvider.LoadSnapshot(), args[1]).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    Console.WriteLine(Card.Build(WidgetProvider.LoadSnapshot(), Card.Usage, args[1]).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     return;
 }
 

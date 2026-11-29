@@ -21,10 +21,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            --title "Tallyho $TAG" \
-            --notes "See CHANGELOG.md for what changed. Windows: run the .exe installer. macOS: open the .dmg (the app isn't notarized yet; right-click → Open the first time)."
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "[.[] | select(.tag_name == \"$TAG\" and .draft)][0].id")
+          # Reuse a draft for this tag if one exists; otherwise create it. The id comes
+          # straight from the API response, so it can't be lost to listing delays.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq "[.[] | select(.tag_name == \"$TAG\" and .draft)][0].id // empty")
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="Tallyho $TAG" -F draft=true \
+              -f body="See CHANGELOG.md for what changed. Windows: run the .exe installer. macOS: open the .dmg (the app isn't notarized yet; right-click → Open the first time)." \
+              --jq .id)
+          fi
+          test -n "$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:

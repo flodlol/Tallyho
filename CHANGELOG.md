@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Windows widgets, redone: four types (Token usage, Limits and resets, Next reset, Today) in small, medium and large, with pixel meters and charts in each tool's color. Tapping a widget opens Tallyho.
+- Includes everything from 0.1.2 (self-update, About credits and star button, tidier sessions list), whose release build didn't attach its installers.
+- Release workflow: the release id now comes straight from the create call.
+
 ## 0.1.2
 
 - Tallyho now updates itself: signed builds from GitHub releases, with an "Update to x.y.z" button in the top bar and on the About page.
