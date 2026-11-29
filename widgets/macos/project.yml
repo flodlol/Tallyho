@@ -1,0 +1,45 @@
+# Generate the Xcode project on a Mac:  brew install xcodegen && xcodegen
+# Then open TallyhoWidget.xcodeproj, set your Team on both targets, and Run.
+name: TallyhoWidget
+options:
+  bundleIdPrefix: app.tallyho
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  TallyhoWidgetHost:
+    type: application
+    platform: macOS
+    sources: [WidgetHost]
+    info:
+      path: WidgetHost/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: Tallyho Widget
+    entitlements:
+      path: WidgetHost/Host.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [group.app.tallyho]
+    dependencies:
+      - target: TallyhoWidgetExtension
+  TallyhoWidgetExtension:
+    type: app-extension
+    platform: macOS
+    sources: [TallyhoWidget]
+    info:
+      path: TallyhoWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Tallyho
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: TallyhoWidget/Widget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [group.app.tallyho]

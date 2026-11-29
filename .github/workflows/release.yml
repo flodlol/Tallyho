@@ -1,0 +1,79 @@
+# Builds installers for Windows and macOS when a version tag (v*) is pushed,
+# and attaches them to a draft GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - platform: macos-latest
+            args: "--target x86_64-apple-darwin"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Install app tooling
+        working-directory: app
+        run: npm install
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: "Tallyho ${{ github.ref_name }}"
+          releaseBody: "See CHANGELOG.md for what changed. Windows: run the .exe installer. macOS: open the .dmg (the app isn't notarized yet; right-click → Open the first time)."
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+  widget:
+    # The Windows Widget Board provider, as a zip to register with install-widget.ps1.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build widget package
+        run: dotnet build widgets/windows/TallyhoWidgets -c Release -p:Platform=x64
+      - name: Zip
+        shell: pwsh
+        run: |
+          $m = Get-ChildItem widgets/windows/TallyhoWidgets/bin/x64/Release -Recurse -Filter AppxManifest.xml | Select-Object -First 1
+          Compress-Archive -Path "$($m.Directory.FullName)\*" -DestinationPath Tallyho-Widget-x64.zip
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          for ($i = 0; $i -lt 30; $i++) {
+            gh release upload "${{ github.ref_name }}" Tallyho-Widget-x64.zip --clobber --repo "${{ github.repository }}" && break
+            Start-Sleep 20
+          }
