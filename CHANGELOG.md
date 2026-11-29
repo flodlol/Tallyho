@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7
+
+- macOS: signed and notarized by Apple, with the desktop widget built in (right-click the desktop → Edit Widgets → Tallyho). No more "can't be verified" warning.
+- About: credits on their own line and a contributors row ("you next?").
+- Window dragging works reliably from any empty part of the top bar or sidebar.
+- Releases are only built from reviewed `main` commits that passed CI, with every signing step verified before publishing.
+
 ## 0.1.6
 
 - Linked devices now also share their accounts' limits and reset times, so an account that only lives on your Mac shows up on your PC (and the other way round). Folder sync carries them too.
