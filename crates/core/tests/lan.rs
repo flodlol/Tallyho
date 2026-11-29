@@ -1,6 +1,6 @@
 //! Two Tallyho instances on one machine: discover each other over mDNS,
 //! link with matching codes, and pull usage. Run with:
-//!   cargo test -p tallyho-core --test lan -- --nocapture
+//!   cargo test -p tallyho-core --test lan -- --ignored --nocapture
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -25,6 +25,7 @@ fn wait<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
 }
 
 #[test]
+#[ignore = "needs a local network with mDNS; run with: cargo test -p tallyho-core --test lan -- --ignored"]
 fn discover_link_and_sync() {
     let (da, dbb) = (temp_db("a"), temp_db("b"));
     // Device A has some usage of its own.
