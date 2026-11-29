@@ -980,11 +980,18 @@ async function renderAbout() {
       <button class="btn" data-url="${repo}/releases">Releases and changelog</button>
       <button class="btn" data-url="${repo}/issues/new">Report a problem</button>
     </div>
-    <p class="credits">Usage is read from each tool's own logs on this computer; nothing is uploaded. Limits come from the providers' usage endpoints using the logins the tools already saved.<br>
-    Built on ideas and formats from <a data-url="https://github.com/ryoppippi/ccusage">ccusage</a> and <a data-url="https://github.com/heyhuynhgiabuu/proxypal">proxypal</a>.
+    <p class="credits">Usage is read from each tool's own logs on this computer; nothing is uploaded. Limits come from the providers' usage endpoints using the logins the tools already saved.</p>
+    <p class="credits">Built on ideas and formats from <a data-url="https://github.com/ryoppippi/ccusage">ccusage</a> and <a data-url="https://github.com/heyhuynhgiabuu/proxypal">proxypal</a>.
     Prices from <a data-url="https://github.com/BerriAI/litellm">LiteLLM</a>.
     Pixel type: <a data-url="https://github.com/rektdeckard/departure-mono">Departure Mono</a>.</p>
-    <p class="made">Made by <a data-url="https://flodol.dev">flodol.dev</a></p>`;
+    <p class="made">Made by <a data-url="https://flodol.dev">flodol.dev</a></p>
+    <div class="contrib" id="contrib"></div>`;
+  invoke("repo_contributors").then(list => {
+    const el = $("#contrib"); if (!el) return;
+    el.innerHTML = `<span class="contrib-k px">Contributors</span><div class="contrib-row">` +
+      list.map(c => `<button class="contrib-p" data-url="${esc(c.url)}" title="${esc(c.login)}"><img src="${esc(c.avatar)}&s=64" alt="${esc(c.login)}" width="32" height="32"><span>${esc(c.login)}</span></button>`).join("") +
+      `<button class="contrib-p next" data-url="${repo}/blob/main/README.md#contributing" title="Contribute to Tallyho"><i>+</i><span>you next?</span></button></div>`;
+  }).catch(() => { });
   invoke("repo_stars").then(n => { const s = $("#stars"); if (s) s.textContent = n == null ? "–" : fmtInt(n); }).catch(() => { });
   const box = $("#update");
   const upd = await findUpdate();
