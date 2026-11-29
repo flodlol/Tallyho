@@ -88,7 +88,7 @@ jobs:
       - name: Install app tooling (lockfile only)
         working-directory: app
         run: npm ci --ignore-scripts
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs the update bundles; the app only installs updates signed with this key.
@@ -97,7 +97,7 @@ jobs:
         with:
           projectPath: app
           releaseId: ${{ needs.create-release.outputs.id }}
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
 
   macos:
     needs: create-release
@@ -137,7 +137,7 @@ jobs:
         run: bash scripts/macos-widget.sh "${{ matrix.target }}"
 
       - name: Build, sign and notarize
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -151,7 +151,7 @@ jobs:
         with:
           projectPath: app
           releaseId: ${{ needs.create-release.outputs.id }}
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
           args: --target ${{ matrix.target }} ${{ env.EXTRA_TAURI_ARGS }}
 
       # Fails the job (the release stays a draft) unless the shipped app is
