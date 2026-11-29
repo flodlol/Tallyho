@@ -1,0 +1,8 @@
+target/
+bin/
+obj/
+node_modules/
+app/src-tauri/gen/
+*.xcodeproj/
+.DS_Store
+app/package-lock.json

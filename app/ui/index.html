@@ -1,0 +1,250 @@
+<!doctype html>
+<!--
+THESIS: a utility meter for AI tokens. One odometer readout, then cells. Refuses the
+  KPI-card dashboard (equal tiles, rounded cards, gradient charts).
+OWN-WORLD: flat ground, ink, 1px rules, zero radius. Departure Mono numerals on an 11px grid,
+  square data cells, tool hues only inside data, one critical red.
+STORY: glance the total, see which limit returns next and when, then dig into sessions,
+  projects, models and accounts from the sidebar.
+FIRST VIEWPORT: sidebar (pages) | header (page title, period, filters) / readout line /
+  usage cells beside the resets panel.
+FORM: instrument readout / meter display, staged as one continuous panel divided by rules.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tallyho</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside class="side" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region><span id="brand-mark"></span><span data-tauri-drag-region>Tallyho</span></div>
+    <nav class="nav" id="nav" aria-label="Pages">
+      <button data-page="overview" class="on">Overview</button>
+      <button data-page="resets">Resets</button>
+      <button data-page="sessions">Sessions</button>
+      <button data-page="projects">Projects</button>
+      <button data-page="models">Models</button>
+      <button data-page="activity">Activity</button>
+      <div class="nav-gap"></div>
+      <button data-page="providers">Accounts</button>
+      <button data-page="settings">Settings</button>
+      <button data-page="about">About</button>
+    </nav>
+    <div class="side-foot" id="side-foot"></div>
+  </aside>
+
+  <div class="frame">
+    <header class="top" data-tauri-drag-region>
+      <h1 class="px" id="page-title" data-tauri-drag-region>Overview</h1>
+      <div class="filters" id="filters">
+        <nav class="tabs" id="range" aria-label="Period">
+          <button data-r="today">Today</button>
+          <button data-r="7d">7d</button>
+          <button data-r="30d" class="on" aria-pressed="true">30d</button>
+          <button data-r="month">Month</button>
+          <button data-r="year">Year</button>
+          <button data-r="all">All</button>
+        </nav>
+        <label class="pick"><select id="device" aria-label="Device"><option value="">All devices</option></select></label>
+        <label class="pick"><select id="provider" aria-label="Tool">
+          <option value="">All tools</option>
+          <option value="claude">Claude</option>
+          <option value="codex">Codex</option>
+          <option value="gemini">Gemini</option>
+          <option value="copilot">Copilot</option>
+          <option value="opencode">opencode</option>
+        </select></label>
+      </div>
+      <span class="grow" data-tauri-drag-region></span>
+      <span id="status" class="status" role="status"></span>
+      <button id="refresh" class="iconbtn" title="Rescan logs and refetch limits" aria-label="Refresh"></button>
+      <div class="winctl" id="winctl" hidden>
+        <button data-w="min" aria-label="Minimize" title="Minimize"><svg width="10" height="10" aria-hidden="true"><rect x="0" y="8" width="10" height="2"/></svg></button>
+        <button data-w="max" aria-label="Maximize" title="Maximize"><svg width="10" height="10" aria-hidden="true"><path d="M0 0h10v10H0zM2 3v5h6V3z" fill-rule="evenodd"/></svg></button>
+        <button data-w="close" aria-label="Close to tray" title="Close to tray"><svg width="10" height="10" aria-hidden="true"><path d="M0 0h2v2H0zM8 0h2v2H8zM2 2h2v2H2zM6 2h2v2H6zM4 4h2v2H4zM2 6h2v2H2zM6 6h2v2H6zM0 8h2v2H0zM8 8h2v2H8z"/></svg></button>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ============================== OVERVIEW -->
+      <section class="page" data-page="overview">
+        <div class="readout">
+          <div class="odo">
+            <div class="odo-num" id="odo" tabindex="0" role="button">0</div>
+            <div class="odo-label px" id="odo-label">tokens</div>
+          </div>
+          <dl class="figs" id="figs"></dl>
+        </div>
+        <div class="row split">
+          <div class="block grow-col">
+            <div class="head">
+              <h2 class="px">Usage</h2>
+              <nav class="tabs small" id="bucket" aria-label="Bucket size">
+                <button data-b="hour">Hour</button>
+                <button data-b="day" class="on" aria-pressed="true">Day</button>
+                <button data-b="week">Week</button>
+                <button data-b="month">Month</button>
+              </nav>
+              <label class="pick small"><select id="group" aria-label="Split by">
+                <option value="provider">By tool</option>
+                <option value="account">By account</option>
+                <option value="device">By device</option>
+                <option value="model">By model</option>
+                <option value="project">By project</option>
+              </select></label>
+            </div>
+            <div id="legend" class="legend"></div>
+            <div id="chart" class="chart" role="img" aria-label="Tokens per period"></div>
+            <div id="chart-scale" class="scale px"></div>
+          </div>
+          <aside class="block">
+            <div class="head"><h2 class="px">Resets</h2><button class="link" data-goto="resets">All limits</button></div>
+            <div class="resets-host" data-compact="1"></div>
+          </aside>
+        </div>
+        <div class="row">
+          <div class="block">
+            <div class="head"><h2 class="px">Last 12 months</h2><span class="note heat-note"></span></div>
+            <div class="grid-wrap calendar"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== RESETS -->
+      <section class="page" data-page="resets" hidden>
+        <div class="row split even">
+          <div class="block">
+            <div class="head"><h2 class="px">Limits</h2><span class="note">updated every 5 minutes</span></div>
+            <div class="resets-host"></div>
+          </div>
+          <div class="block">
+            <div class="head"><h2 class="px">Upcoming</h2></div>
+            <ol class="timeline" id="reset-timeline"></ol>
+            <div class="head sub"><h2 class="px">Subscriptions</h2><button class="link" data-goto="settings">Edit</button></div>
+            <ol id="renewals" class="renewals"></ol>
+            <div class="head sub"><h2 class="px">Notifications</h2><button class="link" data-goto="settings">Change</button></div>
+            <p class="note" id="notify-summary"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== SESSIONS -->
+      <section class="page" data-page="sessions" hidden>
+        <div class="sess">
+          <div class="sess-list">
+            <div class="sess-tools">
+              <label class="search"><span id="search-icon"></span><input id="search" type="search" placeholder="Search prompts, projects, models, branches" /></label>
+              <label class="pick small"><select id="sess-sort" aria-label="Sort sessions">
+                <option value="recent">Recent</option>
+                <option value="tokens">Most tokens</option>
+                <option value="cost">Highest value</option>
+                <option value="speed">Fastest</option>
+                <option value="length">Longest</option>
+              </select></label>
+            </div>
+            <div class="chips" id="sess-chips"></div>
+            <div class="sess-scroll" id="sess-items"></div>
+          </div>
+          <div class="sess-detail" id="sess-detail"></div>
+        </div>
+      </section>
+
+      <!-- ============================== PROJECTS / MODELS -->
+      <section class="page" data-page="projects" hidden>
+        <div class="row"><div class="block">
+          <div class="head"><h2 class="px">Projects</h2><span class="note">Grouped by the GitHub owner/repo of each folder's git remote. Click a project to see its sessions.</span></div>
+          <div class="ledger tall"><table id="projects-table"></table></div>
+        </div></div>
+      </section>
+      <section class="page" data-page="models" hidden>
+        <div class="row"><div class="block">
+          <div class="head"><h2 class="px">Models</h2><span class="note">API value uses public list prices. It is not what your plan costs.</span></div>
+          <div class="ledger tall"><table id="models-table"></table></div>
+        </div></div>
+      </section>
+
+      <!-- ============================== ACTIVITY -->
+      <section class="page" data-page="activity" hidden>
+        <dl class="figs strip" id="activity-figs"></dl>
+        <div class="row">
+          <div class="block">
+            <div class="head"><h2 class="px">Last 12 months</h2><span class="note heat-note"></span></div>
+            <div class="grid-wrap calendar"></div>
+          </div>
+        </div>
+        <div class="row split even">
+          <div class="block">
+            <div class="head"><h2 class="px">Week × hour</h2><span class="note">local time</span></div>
+            <div class="grid-wrap" id="hours"></div>
+          </div>
+          <div class="block">
+            <div class="head"><h2 class="px">Accounts</h2></div>
+            <div class="ledger"><table id="accounts-table"></table></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== ACCOUNTS / PROVIDERS -->
+      <section class="page" data-page="providers" hidden>
+        <div class="welcome" id="welcome" hidden></div>
+        <div class="row"><div class="block">
+          <div class="head">
+            <h2 class="px">Tools and accounts</h2>
+            <button class="btn" id="detect">Scan for accounts</button>
+            <button class="btn" id="add-claude">Add Claude account folder</button>
+          </div>
+          <p class="note lead">Tallyho finds the AI tools on this computer by itself. Switch a tool off to stop reading it. Claude Code supports several accounts (each is a config folder, like the ones ccam makes).</p>
+          <div id="providers-list" class="providers"></div>
+        </div></div>
+      </section>
+
+      <!-- ============================== SETTINGS -->
+      <section class="page" data-page="settings" hidden>
+        <form id="settings-form" class="settings" autocomplete="off">
+          <div class="set">
+            <h2 class="px">This device</h2>
+            <label class="field"><span>Device name</span><input name="device_name" /></label>
+            <label class="field"><span>Sync folder</span>
+              <span class="inline"><input name="sync_dir" placeholder="C:\Users\you\OneDrive" /><button type="button" class="btn" id="pick-sync">Browse</button></span>
+              <small>Use a folder that OneDrive, iCloud Drive, Dropbox or Syncthing already syncs, and pick the same one on every device. Each device writes its own file there, and every device shows all of them combined.</small></label>
+            <label class="check"><input type="checkbox" id="autostart" /> Start Tallyho when I log in</label>
+          </div>
+          <div class="set">
+            <h2 class="px">Menu bar and widget</h2>
+            <label class="field"><span>Total to show</span>
+              <select name="total_period">
+                <option value="today">Today</option><option value="week">This week</option>
+                <option value="month">This month</option><option value="all">All time</option>
+              </select></label>
+            <div class="field"><span>Limits to show</span><small>None ticked shows all of them.</small><div id="limit-picks" class="picks"></div></div>
+          </div>
+          <div class="set">
+            <h2 class="px">Notifications</h2>
+            <label class="check"><input type="checkbox" name="notify_enabled" /> Notify me about limits</label>
+            <label class="check"><input type="checkbox" name="notify_resets" /> When a limit I used resets</label>
+            <label class="check">When a limit reaches <input type="number" name="notify_threshold" min="50" max="100" step="5" class="num" /> %</label>
+            <label class="check"><input type="checkbox" name="fetch_limits" /> Fetch live limits using the logins the CLIs already saved</label>
+          </div>
+          <div class="set">
+            <h2 class="px">Subscriptions</h2>
+            <small>Any past or upcoming renewal date works; it rolls forward by itself.</small>
+            <div id="subs"></div>
+            <button type="button" class="btn" id="add-sub">Add subscription</button>
+          </div>
+          <div class="set-actions"><span class="note" id="save-note"></span><button type="submit" class="btn primary">Save settings</button></div>
+        </form>
+      </section>
+
+      <!-- ============================== ABOUT -->
+      <section class="page" data-page="about" hidden>
+        <div class="about" id="about"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="tip" class="tip" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
