@@ -1,0 +1,17 @@
+name: Bug report
+description: Something counts wrong, looks off or crashes
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened?, description: And what did you expect instead? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Tallyho version, placeholder: "About page, e.g. 0.1.8" }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: OS, options: [Windows 11, Windows 10, macOS (Apple Silicon), macOS (Intel)] }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: Tool, multiple: true, options: [Claude Code, Codex, Copilot, opencode, Gemini, Not tool-specific] }
+  - type: textarea
+    attributes: { label: Screenshot or details, description: "Please leave out tokens, prompts and other private log content." }
