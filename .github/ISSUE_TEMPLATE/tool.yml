@@ -1,0 +1,15 @@
+name: Support a new tool
+description: Ask for (or offer to build) support for another AI tool
+labels: [new tool]
+body:
+  - type: input
+    attributes: { label: Tool, placeholder: "e.g. Cursor, Aider, Zed" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Where does it store usage?, description: "Log or database paths, if you know them. Don't paste private content." }
+  - type: textarea
+    attributes: { label: Does it have limits or resets?, description: "e.g. a usage page or endpoint" }
+  - type: checkboxes
+    attributes:
+      label: Contributing
+      options: [{ label: "I'd like to build this myself" }]
