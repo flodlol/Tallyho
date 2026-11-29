@@ -154,6 +154,30 @@ jobs:
           includeUpdaterJson: true
           args: --target ${{ matrix.target }} ${{ env.EXTRA_TAURI_ARGS }}
 
+      # Fails the job (the release stays a draft) unless the shipped app is
+      # correctly signed, notarized, stapled and accepted by Gatekeeper, and the
+      # embedded widget kept its own sandbox + App Group entitlements.
+      - name: Verify signature, notarization and widget
+        if: env.APPLE_TEAM_ID != ''
+        run: |
+          APP=$(ls -d target/${{ matrix.target }}/release/bundle/macos/*.app | head -1)
+          echo "Checking $APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          xcrun stapler validate "$APP"
+          spctl --assess --type execute --verbose=4 "$APP" 2>&1 | tee /tmp/spctl.txt
+          grep -q "source=Notarized Developer ID" /tmp/spctl.txt
+          WIDGET="$APP/Contents/PlugIns/TallyhoWidget.appex"
+          test -d "$WIDGET" || { echo "::error::widget missing from app"; exit 1; }
+          codesign --verify --strict --verbose=2 "$WIDGET"
+          codesign -d --entitlements :- "$WIDGET" 2>/dev/null > /tmp/widget-ent.plist
+          grep -q "com.apple.security.app-sandbox" /tmp/widget-ent.plist || { echo "::error::widget lost its sandbox entitlement"; exit 1; }
+          grep -q "${APPLE_TEAM_ID}.tallyho" /tmp/widget-ent.plist || { echo "::error::widget lost its App Group entitlement"; exit 1; }
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q "${APPLE_TEAM_ID}.tallyho" || { echo "::error::app lacks the App Group entitlement"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$WIDGET/Contents/Info.plist" | grep -qx "app.tallyho.widget"
+          /usr/libexec/PlistBuddy -c "Print :TallyhoAppGroup" "$WIDGET/Contents/Info.plist" | grep -qx "${APPLE_TEAM_ID}.tallyho"
+          ls target/${{ matrix.target }}/release/bundle/macos/*.tar.gz.sig >/dev/null # updater signature exists
+          echo "All checks passed"
+
       - name: Remove signing material
         if: always()
         run: |
