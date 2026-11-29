@@ -869,19 +869,65 @@ async function renderAbout() {
       <dt>Source</dt><dd>${esc(repo.replace("https://", ""))}</dd>
     </dl>
     <div class="actions">
-      <button class="btn" data-url="${repo}">GitHub</button>
+      <button class="star" data-url="${repo}" title="Star Tallyho on GitHub"><span>${pix(STAR)}Star on GitHub</span><b id="stars">…</b></button>
       <button class="btn" data-url="${repo}/releases">Releases and changelog</button>
       <button class="btn" data-url="${repo}/issues/new">Report a problem</button>
     </div>
     <p class="credits">Usage is read from each tool's own logs on this computer; nothing is uploaded. Limits come from the providers' usage endpoints using the logins the tools already saved.<br>
-    Built on ideas and formats from ccusage (MIT) and proxypal (MIT). Prices from LiteLLM. Pixel type: Departure Mono (MIT).</p>`;
-  const u = await invoke("check_update");
+    Built on ideas and formats from <a data-url="https://github.com/ryoppippi/ccusage">ccusage</a> and <a data-url="https://github.com/heyhuynhgiabuu/proxypal">proxypal</a>.
+    Prices from <a data-url="https://github.com/BerriAI/litellm">LiteLLM</a>.
+    Pixel type: <a data-url="https://github.com/rektdeckard/departure-mono">Departure Mono</a>.</p>
+    <p class="made">Made by <a data-url="https://flodol.dev">flodol.dev</a></p>`;
+  invoke("repo_stars").then(n => { const s = $("#stars"); if (s) s.textContent = n == null ? "–" : fmtInt(n); }).catch(() => { });
   const box = $("#update");
-  if (!u || !box) return;
-  if (u.newer) { box.className = "update"; box.innerHTML = `<span><b>Tallyho ${esc(u.latest)}</b> is available. You have ${esc(u.current)}.</span><span class="grow"></span><button class="btn primary" data-url="${esc(u.url)}">Download</button>`; }
-  else box.innerHTML = `<span class="note">${u.error ? esc(u.error) : `You're on the latest version (${esc(u.current)}).`}</span><span class="grow"></span><button class="btn" id="recheck">Check again</button>`;
-  $("#recheck")?.addEventListener("click", renderAbout);
+  const upd = await findUpdate();
+  if (!box) return;
+  if (upd) {
+    box.className = "update";
+    box.innerHTML = `<span><b>Tallyho ${esc(upd.version)}</b> is ready. You have ${esc(info.version)}.</span><span class="grow"></span><button class="btn primary" id="about-install">Install and restart</button>`;
+    $("#about-install").onclick = () => installUpdate(upd);
+  } else {
+    const u = await invoke("check_update");
+    box.innerHTML = `<span class="note">${u?.error ? esc(u.error) : `You're on the latest version (${esc(info.version)}).`}</span><span class="grow"></span><button class="btn" id="recheck">Check again</button>`;
+    $("#recheck")?.addEventListener("click", renderAbout);
+  }
 }
+const STAR = ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", "#.......#"];
+
+// ------------------------------------------------------------------ self-update (signed builds from GitHub releases)
+let pendingUpdate = null;
+async function findUpdate() {
+  if (!T?.updater) return null;
+  try { pendingUpdate = await T.updater.check(); } catch { pendingUpdate = null; }
+  const pill = $("#update-pill");
+  if (pendingUpdate) {
+    pill.textContent = `Update to ${pendingUpdate.version}`;
+    pill.title = "A new version of Tallyho is ready. Click to install it and restart.";
+    pill.hidden = false;
+  } else pill.hidden = true;
+  return pendingUpdate;
+}
+async function installUpdate(upd = pendingUpdate) {
+  if (!upd) return;
+  const pill = $("#update-pill");
+  let total = 0, got = 0;
+  pill.disabled = true;
+  try {
+    await upd.downloadAndInstall(ev => {
+      if (ev.event === "Started") total = ev.data.contentLength || 0;
+      if (ev.event === "Progress") { got += ev.data.chunkLength; pill.textContent = total ? `Downloading ${Math.round(got / total * 100)}%` : "Downloading…"; }
+      if (ev.event === "Finished") pill.textContent = "Restarting…";
+    });
+    await T.process.relaunch();
+  } catch (e) {
+    pill.disabled = false;
+    pill.textContent = "Update failed, retry";
+    $("#status").textContent = "update failed: " + e;
+  }
+}
+$("#update-pill").onclick = () => installUpdate();
+setTimeout(findUpdate, 8000);
+setInterval(findUpdate, 6 * 3600e3);
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-url]"); if (!b) return;
   if (T?.opener) T.opener.openUrl(b.dataset.url); else window.open(b.dataset.url);

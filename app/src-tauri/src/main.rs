@@ -111,6 +111,12 @@ async fn check_update() -> Value {
 
 const REPO: &str = "flodlol/tallyho";
 
+/// GitHub stars for the About page (None when offline).
+#[tauri::command]
+async fn repo_stars() -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(|| tallyho_core::providers::repo_stars(REPO)).await.ok().flatten()
+}
+
 #[tauri::command]
 fn snapshot(st: State<App>) -> Res<Snapshot> {
     st.eng.lock().map_err(e)?.snapshot().map_err(e)
@@ -218,12 +224,14 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
         .manage(App { eng: eng.clone() })
-        .invoke_handler(tauri::generate_handler![dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh])
+        .invoke_handler(tauri::generate_handler![repo_stars, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);

@@ -257,3 +257,14 @@ fn version_gt(a: &str, b: &str) -> bool {
     let p = |s: &str| s.split(['.', '-']).map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
     p(a) > p(b)
 }
+
+pub fn repo_stars(repo: &str) -> Option<u64> {
+    let v: serde_json::Value = ureq::get(&format!("https://api.github.com/repos/{repo}"))
+        .set("User-Agent", "tallyho")
+        .timeout(std::time::Duration::from_secs(8))
+        .call()
+        .ok()?
+        .into_json()
+        .ok()?;
+    v["stargazers_count"].as_u64()
+}

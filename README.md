@@ -1,51 +1,64 @@
-# Tallyho
+<div align="center">
+  <img src="docs/logo.png" alt="Tallyho logo" width="120">
+  <h1>Tallyho</h1>
+  <p>A small, local-first desktop app that keeps a running tally of every token you spend<br> across Claude Code, Codex, Gemini, Copilot and opencode, and tells you when your limits come back.</p>
 
-A small, pixel-clean desktop app that keeps a running tally of every token you spend
-across **Claude Code** (any number of accounts), **Codex**, **Gemini (Antigravity)**,
-**GitHub Copilot** and **opencode**, and tells you exactly when your limits come back.
+[![Download](https://img.shields.io/github/v/release/flodlol/tallyho?style=flat-square&label=Download&color=brightgreen)](https://github.com/flodlol/tallyho/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE) [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri)](https://tauri.app/) [![Windows | macOS](https://img.shields.io/badge/Windows%20%7C%20macOS-desktop-blue?style=flat-square)](#install) [![100% Local](https://img.shields.io/badge/100%25-Local-red?style=flat-square)](#privacy)
 
-Windows and macOS. Tray / menu-bar item, dashboard window, and widgets for the
-Windows 11 Widget Board and macOS.
+</div>
 
-[Download the latest release](https://github.com/flodlol/tallyho/releases/latest)
+---
 
-## What it does
+## What is this?
 
-- **Everything local.** Usage is read from the tools' own logs on your computer.
-  The first run imports all history still on disk and keeps it, so it survives after the
-  tools clean up their logs (Claude keeps ~30 days). Nothing is uploaded.
-- **Resets first.** Live 5-hour, weekly and premium-request windows per account, a
-  "next reset" countdown, and notifications when a limit hits 90% or comes back.
-- **Sessions.** Every conversation with its first prompt as title, project, git branch,
-  token mix, calls over time, per-model breakdown, and output speed.
-- **Projects and models.** Usage grouped by GitHub `owner/repo` and by model, valued at
-  public API prices.
-- **Activity.** A year of daily usage, a week × hour grid, streaks.
-- **All your devices.** Pick the same synced folder (OneDrive, iCloud Drive, Dropbox,
-  Syncthing) on each computer to see per-device and combined totals.
-- **Finds your accounts.** Claude config folders (including ccam profiles and
-  `~/.claude-*`), Codex, Copilot CLI, opencode and Antigravity are detected on first run.
+If you pay for several AI coding subscriptions (two Claude accounts, Codex, Gemini, Copilot, opencode...) you end up juggling them: which one still has room, when does the 5-hour window come back, how much did this week actually burn? Tallyho answers that at a glance, from your tray or menu bar, with a dashboard behind it for the details.
 
-## Where the numbers come from
+<br>
 
-| Tool | Usage | Limits |
-|---|---|---|
-| Claude Code | `~/.claude/projects/**/*.jsonl` (+ other config dirs), `stats-cache.json` | Anthropic OAuth usage endpoint |
-| Codex | `~/.codex/sessions/**`, `archived_sessions/*.jsonl.zst` | ChatGPT `wham/usage` (+ rate limits in its logs) |
-| Gemini (Antigravity) | `~/.gemini/antigravity*/conversations/*.db` | – |
-| Copilot CLI | `~/.copilot/session-store.db` | GitHub `copilot_internal/user` (token from `gh auth token`) |
-| opencode | `~/.local/share/opencode/opencode.db` | opencode Go limit messages in its logs |
+<div align="center">
+  <img src="docs/screenshot.png" alt="Tallyho overview" width="820">
+</div>
 
-Limits use the logins the tools already saved. Tallyho only reads them and never
-refreshes them, so it can't log a tool out. API values use the LiteLLM price list and are
-not what your plan costs. Generation speed for Claude and Codex is estimated from log
-timestamps.
+<br>
+
+---
+
+## Why This Exists
+
+I kept switching between accounts and tools without knowing where I stood:
+
+- **The CLIs?** Each one shows its own numbers, somewhere different, for one account at a time.
+- **Usage pages?** A browser tab per provider, none of them showing history or tokens per project.
+- **Existing trackers?** Most cover one tool, or upload your data to a server.
+
+I wanted one place that reads what is already on my computer, remembers it, and tells me when a limit resets. So I built it.
+
+No accounts. No uploads. No tracking.
+
+---
+
+## Features
+
+- **Resets first** — Live 5-hour, weekly and premium-request windows per account, with a "next reset" countdown
+- **Notifications** — When a limit hits 90%, when it is full, and when a limit you used comes back
+- **Full history** — The first run imports everything still on disk and keeps it after the tools clean up their logs
+- **Sessions** — Every conversation with its first prompt, project, git branch, token mix, calls over time and output speed
+- **Projects and models** — Usage grouped by GitHub `owner/repo` and by model, valued at public API prices
+- **Activity** — A year of daily usage, a week × hour grid, streaks, and where your tokens went
+- **Multiple accounts** — Claude (incl. ccam profiles) and Codex accounts are found automatically
+- **All your devices** — Point every computer at the same synced folder to see per-device and combined totals
+- **Widgets** — Windows 11 Widget Board and macOS desktop widgets, plus a tray / menu-bar total
+- **Updates itself** — Signed updates from GitHub releases, installed with one click
+- **Light and dark** — Follows your system
+
+---
 
 ## Install
 
-- **Windows:** run the `.exe` installer from the release.
-- **macOS:** open the `.dmg` and drag Tallyho to Applications. The build isn't notarized
-  yet: right-click → Open the first time.
+Grab the latest build from [Releases](https://github.com/flodlol/tallyho/releases/latest):
+
+- **Windows** — run `Tallyho_x.y.z_x64-setup.exe`
+- **macOS** — open the `.dmg` for your Mac (Apple Silicon: `aarch64`, Intel: `x64`). The app isn't notarized yet: right-click → Open the first time.
 
 ### Windows 11 widget
 
@@ -57,49 +70,108 @@ widgets\windows\install-widget.ps1 -Uninstall
 ```
 
 Then open the Widget Board (Win+W) → **+** → Tallyho → "Token usage".
-If it doesn't show up, restart the board: `Get-Process WidgetBoard,WidgetService | Stop-Process`.
 
 ### macOS widget
-
-Needs Xcode 15+:
 
 ```sh
 brew install xcodegen
 cd widgets/macos && xcodegen && open TallyhoWidget.xcodeproj
 ```
 
-Set your team on both targets, keep the App Group `group.app.tallyho`, run the host app
-once, then add "Token usage" from the widget gallery.
+Set your team on both targets, keep the App Group `group.app.tallyho`, run the host app once, then add "Token usage" from the widget gallery.
 
-## Build from source
+---
 
-```sh
-cargo build --release -p tallyho   # the app
-cargo build --release -p tally     # CLI: tally summary | limits | sessions | projects | models | prices
-cd app && npm install && npx tauri build   # installers
+## Build it yourself
+
+```bash
+# Clone the repo
+git clone https://github.com/flodlol/tallyho.git
+cd tallyho
+
+# Run the app
+cargo run -p tallyho
+
+# Or the command-line companion
+cargo run -p tally -- summary      # also: limits | sessions | projects | models | prices
 ```
 
-Requires Rust stable (and the MSVC build tools on Windows).
+Installers: `cd app && npm install && npx tauri build` (Rust stable; MSVC build tools on Windows).
 
-## Layout
+---
+
+## How It Works
+
+Tallyho is a **Tauri 2** app: a Rust core and a framework-free HTML/CSS/JS interface (no chart library; every chart is drawn as pixel cells).
+
+### Architecture
 
 ```
-crates/core      collectors, SQLite store, pricing, limits, sync, notifications, snapshot
-crates/cli       `tally` command-line companion
-app/             Tauri shell (src-tauri) + framework-free UI (ui/)
-widgets/windows  Widget Board provider (C#, Windows App SDK)
-widgets/macos    WidgetKit extension (SwiftUI, XcodeGen)
-DESIGN.md        the visual system ("Meter")
+crates/core      --> collectors, SQLite store, pricing, limits, sync, notifications
+crates/cli       --> `tally` command-line companion
+app/src-tauri    --> tray / menu bar, window, updater
+app/ui           --> the dashboard
+widgets/windows  --> Widget Board provider (C#, Windows App SDK)
+widgets/macos    --> WidgetKit extension (SwiftUI)
 ```
 
-## Credits
+### Where the numbers come from
 
-- [ccusage](https://github.com/ryoppippi/ccusage) (MIT): log formats, dedupe approach and
-  the Antigravity protobuf field map.
-- [proxypal](https://github.com/heyhuynhgiabuu/proxypal) (MIT): usage-endpoint details.
-- [LiteLLM](https://github.com/BerriAI/litellm): model prices.
-- [Departure Mono](https://github.com/rektdeckard/departure-mono) (MIT): the pixel typeface.
+| Tool | Usage | Limits |
+|------|-------|--------|
+| Claude Code | `~/.claude/projects/**/*.jsonl` (+ other config folders), `stats-cache.json` | Anthropic OAuth usage endpoint |
+| Codex | `~/.codex/sessions/**`, archived sessions | ChatGPT usage endpoint (+ rate limits in its logs) |
+| Gemini (Antigravity) | `~/.gemini/antigravity*/conversations/*.db` | — |
+| Copilot CLI | `~/.copilot/session-store.db` | GitHub Copilot quota endpoint (token from `gh auth token`) |
+| opencode | `~/.local/share/opencode/opencode.db` | opencode Go limit messages in its logs |
+
+Logs are read incrementally (byte offsets for JSONL, row cursors for SQLite), deduplicated, and stored in a local SQLite database. Limits use the logins the tools already saved; Tallyho only reads them and never refreshes them, so it can't log a tool out.
+
+### Costs
+
+"API value" uses the public [LiteLLM](https://github.com/BerriAI/litellm) price list. It shows what your usage would cost at list prices, not what your plan costs.
+
+---
+
+## Privacy
+
+**Your usage never leaves your computer.**
+
+- No accounts, no analytics, no telemetry
+- The only network calls are the providers' own usage endpoints (with your existing logins), the price list, and the update check
+- Multi-device sync goes through a folder you already sync yourself
+
+---
+
+## Contributing
+
+Contributions are welcome! Bug reports, ideas for more tools to support, design feedback and pull requests all help.
+
+1. Fork the repo
+2. Create a branch (`git checkout -b my-feature`)
+3. Make your changes (`cargo test -p tallyho-core` should pass)
+4. Commit and push
+5. Open a pull request
+
+---
 
 ## License
 
-MIT
+MIT — do whatever you want with it.
+
+---
+
+## Acknowledgments
+
+- [ccusage](https://github.com/ryoppippi/ccusage) for log formats and the Antigravity format notes
+- [proxypal](https://github.com/heyhuynhgiabuu/proxypal) for usage-endpoint details
+- [LiteLLM](https://github.com/BerriAI/litellm) for model prices
+- [Departure Mono](https://github.com/rektdeckard/departure-mono) for the pixel typeface
+
+---
+
+<div align="center">
+  Made by <a href="https://flodol.dev">flodol.dev</a><br/>
+  If you find this useful, a star on GitHub would be nice. ⭐<br/>
+  Thanks for checking it out! ❤️
+</div>
