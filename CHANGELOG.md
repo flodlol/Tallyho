@@ -3,6 +3,8 @@
 ## 0.1.8
 
 - macOS: the menu bar item is now optional and off by default; Tallyho lives in the Dock. Turn it on under Settings → This device. Tallyho always stays in at least one of the two.
+- About: the GitHub, releases and "Report a problem" buttons and all links open in your browser again.
+- About: the star count and contributors are remembered, so they still show when GitHub's hourly limit for anonymous requests is used up.
 
 ## 0.1.7
 
