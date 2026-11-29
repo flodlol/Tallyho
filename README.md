@@ -76,10 +76,9 @@ Then open the Widget Board (Win+W) → **+** → Tallyho → "Token usage".
 
 Signed releases include the widget: right-click the desktop → **Edit Widgets** → Tallyho. Tallyho lives in the menu bar and, if you like, the Dock (Settings → This device).
 
-To build signed releases yourself, add these repository secrets; the release workflow then signs and notarizes the app and embeds the widget:
+Releases are built, signed and notarized by GitHub Actions from reviewed `main` commits; see [RELEASING.md](RELEASING.md) for the process and how the signing credentials are protected.
 
-| Secret | What it is |
-|--------|-----------|
+--------|-----------|
 | `APPLE_TEAM_ID` | Your 10-character Team ID |
 | `APPLE_CERTIFICATE` | Your **Developer ID Application** certificate exported as `.p12`, base64-encoded |
 | `APPLE_CERTIFICATE_PASSWORD` | The password you gave the `.p12` |
