@@ -19,7 +19,7 @@ static class Pixel
     public static uint Tool(string p) => Tools.TryGetValue(p, out var c) ? c : Other;
 
     /// A meter: `cells` squares, the first `pct`% filled.
-    public static string Meter(double pct, uint color, int cells = 25, int size = 6, int gap = 2)
+    public static string Meter(double pct, uint color, int cells = 20, int size = 12, int gap = 4)
     {
         int filled = (int)Math.Round(Math.Clamp(pct, 0, 100) / 100 * cells);
         var img = new Canvas(cells * (size + gap) - gap, size);
@@ -40,13 +40,13 @@ static class Pixel
             for (int r = 0; r < rows; r++)
                 for (int c = 0; c < across; c++)
                     img.Rect(i * (colW + gap * 2) + c * (size + gap), (rows - 1 - r) * (size + gap), size, size,
-                        r < n ? Opaque(i == values.Count - 1 ? color : Dim(color)) : (r == 0 ? Empty : 0));
+                        r < n ? Opaque(color) : (r == 0 ? Empty : 0));
         }
         return img.ToDataUri();
     }
 
     /// One row of cells split between parts, e.g. today's tokens by tool.
-    public static string Split(IReadOnlyList<(long Value, uint Color)> parts, int cells = 40, int size = 6, int gap = 2)
+    public static string Split(IReadOnlyList<(long Value, uint Color)> parts, int cells = 20, int size = 12, int gap = 4)
     {
         long total = Math.Max(1, parts.Sum(p => p.Value));
         var counts = parts.Select(p => (int)Math.Floor((double)p.Value / total * cells)).ToArray();
