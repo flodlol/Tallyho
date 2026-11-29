@@ -69,16 +69,16 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
 
     <main id="main">
       <!-- ============================== OVERVIEW -->
-      <section class="page" data-page="overview">
-        <div class="readout">
-          <div class="odo">
-            <div class="odo-num" id="odo" tabindex="0" role="button">0</div>
-            <div class="odo-label px" id="odo-label">tokens</div>
+      <section class="page ov" data-page="overview">
+        <div class="ov-main">
+          <div class="readout">
+            <div class="odo">
+              <div class="odo-num" id="odo" tabindex="0" role="button">0</div>
+              <div class="odo-label px" id="odo-label">tokens</div>
+            </div>
+            <dl class="figs" id="figs"></dl>
           </div>
-          <dl class="figs" id="figs"></dl>
-        </div>
-        <div class="row split">
-          <div class="block grow-col">
+          <div class="block grow-col ov-usage">
             <div class="head">
               <h2 class="px">Usage</h2>
               <nav class="tabs small" id="bucket" aria-label="Bucket size">
@@ -99,17 +99,17 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
             <div id="chart" class="chart" role="img" aria-label="Tokens per period"></div>
             <div id="chart-scale" class="scale px"></div>
           </div>
-          <aside class="block">
-            <div class="head"><h2 class="px">Resets</h2><button class="link" data-goto="resets">All limits</button></div>
-            <div class="resets-host" data-compact="1"></div>
-          </aside>
-        </div>
-        <div class="row">
-          <div class="block">
+          <div class="block ov-cal">
             <div class="head"><h2 class="px">Last 12 months</h2><span class="note heat-note"></span></div>
             <div class="grid-wrap calendar"></div>
           </div>
         </div>
+        <aside class="ov-side">
+          <div class="ov-side-in">
+            <div class="head"><h2 class="px">Resets</h2><button class="link" data-goto="resets">All limits</button></div>
+            <div class="resets-host" data-compact="1"></div>
+          </div>
+        </aside>
       </section>
 
       <!-- ============================== RESETS -->
@@ -168,22 +168,22 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
       <!-- ============================== ACTIVITY -->
       <section class="page" data-page="activity" hidden>
         <dl class="figs strip" id="activity-figs"></dl>
-        <div class="row">
-          <div class="block">
-            <div class="head"><h2 class="px">Last 12 months</h2><span class="note heat-note"></span></div>
-            <div class="grid-wrap calendar"></div>
-          </div>
-        </div>
-        <div class="row split even">
-          <div class="block">
-            <div class="head"><h2 class="px">Week × hour</h2><span class="note">local time</span></div>
-            <div class="grid-wrap" id="hours"></div>
-          </div>
-          <div class="block">
-            <div class="head"><h2 class="px">Accounts</h2></div>
-            <div class="ledger"><table id="accounts-table"></table></div>
-          </div>
-        </div>
+        <div class="row"><div class="block">
+          <div class="head"><h2 class="px">Last 12 months</h2><span class="note heat-note"></span></div>
+          <div class="grid-wrap calendar"></div>
+        </div></div>
+        <div class="row"><div class="block">
+          <div class="head"><h2 class="px">Where it went</h2><span class="note">share of tokens in this period · 1 cell = 1%</span></div>
+          <div class="waffles" id="waffles"></div>
+        </div></div>
+        <div class="row"><div class="block">
+          <div class="head"><h2 class="px">Week × hour</h2><span class="note">tokens by local time</span></div>
+          <div class="grid-wrap" id="hours"></div>
+        </div></div>
+        <div class="row"><div class="block">
+          <div class="head"><h2 class="px">Accounts</h2></div>
+          <div class="ledger tall"><table id="accounts-table"></table></div>
+        </div></div>
       </section>
 
       <!-- ============================== ACCOUNTS / PROVIDERS -->
@@ -192,10 +192,15 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
         <div class="row"><div class="block">
           <div class="head">
             <h2 class="px">Tools and accounts</h2>
-            <button class="btn" id="detect">Scan for accounts</button>
-            <button class="btn" id="add-claude">Add Claude account folder</button>
+            <button class="btn" id="detect">Scan this computer</button>
+            <button class="btn primary" id="add-open">Add an account</button>
           </div>
-          <p class="note lead">Tallyho finds the AI tools on this computer by itself. Switch a tool off to stop reading it. Claude Code supports several accounts (each is a config folder, like the ones ccam makes).</p>
+          <p class="note lead">Tallyho finds the AI tools on this computer by itself. Each account is a folder where a tool keeps its login and history. Switch a tool off to stop reading it.</p>
+          <div class="add" id="add-panel" hidden>
+            <div class="add-head"><h3 class="px">Add an account</h3><button class="link" id="add-close">Close</button></div>
+            <div class="add-tools" id="add-tools"></div>
+            <div class="add-body" id="add-body"></div>
+          </div>
           <div id="providers-list" class="providers"></div>
         </div></div>
       </section>
@@ -227,7 +232,7 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
             <label class="check">When a limit reaches <input type="number" name="notify_threshold" min="50" max="100" step="5" class="num" /> %</label>
             <label class="check"><input type="checkbox" name="fetch_limits" /> Fetch live limits using the logins the CLIs already saved</label>
           </div>
-          <div class="set">
+          <div class="set set-subs">
             <h2 class="px">Subscriptions</h2>
             <small>Any past or upcoming renewal date works; it rolls forward by itself.</small>
             <div id="subs"></div>
@@ -239,7 +244,7 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
 
       <!-- ============================== ABOUT -->
       <section class="page" data-page="about" hidden>
-        <div class="about" id="about"></div>
+        <div class="about-wrap"><div class="about" id="about"></div></div>
       </section>
     </main>
   </div>

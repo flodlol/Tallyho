@@ -50,7 +50,9 @@ pub fn fetch_all(cfg: &Config) -> Vec<Limit> {
     for acc in &cfg.claude_accounts {
         out.extend(claude(acc));
     }
-    out.extend(codex(&cfg.codex_home()));
+    for a in cfg.codex_list() {
+        out.extend(codex(&a.dir, &a.label));
+    }
     out.extend(copilot(&cfg.copilot_token_command));
     out
 }
@@ -166,13 +168,13 @@ pub fn claude(acc: &ClaudeAccount) -> Vec<Limit> {
 
 // ---------------------------------------------------------------- Codex
 
-pub fn codex(home: &std::path::Path) -> Vec<Limit> {
+pub fn codex(home: &std::path::Path, label: &str) -> Vec<Limit> {
     let auth: Option<Value> = std::fs::read_to_string(home.join("auth.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok());
     let Some(auth) = auth else { return vec![] };
     let Some(token) = auth["tokens"]["access_token"].as_str() else {
-        return vec![err("codex", "codex", "Codex uses an API key, which has no plan limits. Fix: run `codex login` and sign in with ChatGPT to see limits.".into())];
+        return vec![err("codex", label, "Codex uses an API key, which has no plan limits. Fix: run `codex login` and sign in with ChatGPT to see limits.".into())];
     };
     let mut req = agent()
         .get("https://chatgpt.com/backend-api/wham/usage")
@@ -183,7 +185,7 @@ pub fn codex(home: &std::path::Path) -> Vec<Limit> {
     }
     let body: Value = match req.call() {
         Ok(r) => r.into_json().unwrap_or_default(),
-        Err(e) => return vec![err("codex", "codex", http_err(e, "codex"))],
+        Err(e) => return vec![err("codex", label, http_err(e, "codex"))],
     };
     let plan = body["plan_type"].as_str().map(|p| format!("{p} plan"));
     let now = now_ms();
@@ -196,7 +198,7 @@ pub fn codex(home: &std::path::Path) -> Vec<Limit> {
         let (key, label) = window_label(x["limit_window_seconds"].as_i64().unwrap_or(0) / 60);
         out.push(Limit {
             provider: "codex".into(),
-            account: "codex".into(),
+            account: label.to_string(),
             key: key.into(),
             label: label.into(),
             used_percent: x["used_percent"].as_f64().unwrap_or(0.0),

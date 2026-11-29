@@ -128,7 +128,18 @@ pub fn renewals(cfg: &Config) -> Vec<Renewal> {
 }
 
 pub fn build(c: &Connection, cfg: &Config) -> Result<Snapshot> {
-    let limits: Vec<Limit> = db::load_limits(c)?;
+    // Only show limits for accounts that are configured now (removed or renamed
+    // accounts can leave rows behind).
+    let claude: Vec<String> = cfg.claude_accounts.iter().map(|a| a.label.clone()).collect();
+    let codex: Vec<String> = cfg.codex_list().iter().map(|a| a.label.clone()).collect();
+    let limits: Vec<Limit> = db::load_limits(c)?
+        .into_iter()
+        .filter(|l| match l.provider.as_str() {
+            "claude" => claude.contains(&l.account),
+            "codex" => codex.contains(&l.account),
+            _ => true,
+        })
+        .collect();
     let sel = &cfg.menubar.limits;
     let snap_limits: Vec<SnapLimit> = limits
         .into_iter()

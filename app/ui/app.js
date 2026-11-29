@@ -1,5 +1,8 @@
 // Tallyho — "Meter". Plain JS, no framework, no chart library.
-window.addEventListener("error", e => { const s = document.getElementById("status"); if (s) s.textContent = "error: " + e.message; });
+window.addEventListener("error", e => {
+  if (/ResizeObserver loop/.test(e.message)) return; // benign browser notice
+  const s = document.getElementById("status"); if (s) s.textContent = "error: " + e.message;
+});
 
 const T = window.__TAURI__;
 const invoke = T ? T.core.invoke : async () => { throw new Error("open inside the Tallyho app"); };
@@ -396,7 +399,7 @@ function renderCalendar(el, days) {
   const end = new Date(); end.setHours(0, 0, 0, 0);
   const start = new Date(end); start.setDate(start.getDate() - 7 * 52 - ((end.getDay() + 6) % 7));
   const weeks = Math.ceil(((end - start) / 864e5 + 1) / 7);
-  const L = 34, Tp = 18, P = Math.max(10, Math.min(18, Math.floor(((el.clientWidth || 800) - L) / weeks))), C = P - 2;
+  const L = 34, Tp = 18, P = Math.max(10, Math.min(30, Math.floor(((el.clientWidth || 800) - L) / weeks))), C = P - 2;
   const W = L + weeks * P, H = Tp + 7 * P;
   let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
   [["Mon", 0], ["Wed", 2], ["Fri", 4]].forEach(([d, i]) => svg += `<text class="axis" x="0" y="${Tp + i * P + C - 1}">${d}</text>`);
@@ -423,14 +426,15 @@ function renderCalendar(el, days) {
 }
 function renderHours(el, m) {
   const color = quantiles(m.flat());
-  const L = 34, Tp = 18, P = Math.max(10, Math.min(20, Math.floor(((el.clientWidth || 400) - L) / 24))), C = P - 2;
-  const W = L + 24 * P, H = Tp + 7 * P;
+  // Wide, short cells so the grid spans the page without getting tall.
+  const L = 34, Tp = 18, P = Math.max(10, Math.floor(((el.clientWidth || 400) - L) / 24)), C = P - 2, PH = 18, CH = 16;
+  const W = L + 24 * P, H = Tp + 7 * PH;
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
   for (let h = 0; h < 24; h += 6) svg += `<text class="axis" x="${L + h * P}" y="10">${String(h).padStart(2, "0")}</text>`;
   m.forEach((row, d) => {
-    svg += `<text class="axis" x="0" y="${Tp + d * P + C - 1}">${days[d]}</text>`;
-    row.forEach((v, h) => svg += `<rect class="hc" x="${L + h * P}" y="${Tp + d * P}" width="${C}" height="${C}" style="fill:${color(v)}" data-d="${days[d]}" data-h="${h}" data-t="${v}"/>`);
+    svg += `<text class="axis" x="0" y="${Tp + d * PH + CH - 4}">${days[d]}</text>`;
+    row.forEach((v, h) => svg += `<rect class="hc" x="${L + h * P}" y="${Tp + d * PH}" width="${C}" height="${CH}" style="fill:${color(v)}" data-d="${days[d]}" data-h="${h}" data-t="${v}"/>`);
   });
   el.innerHTML = svg + "</svg>" + heatKey();
   el.querySelectorAll(".hc").forEach(r => {
@@ -455,6 +459,40 @@ function renderActivity() {
     ["Busiest hour", flat.some(x => x) ? `${dn[Math.floor(peakIdx / 24)]} ${String(peakIdx % 24).padStart(2, "0")}:00` : "–"],
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
   drawGroupTable("#accounts-table", d.accounts, "accounts");
+  // Tools come from the per-account rows.
+  const tools = {};
+  d.accounts.forEach(a => { const p = a.key.split(":")[0]; tools[p] = (tools[p] || 0) + a.tokens; });
+  const toolRows = Object.entries(tools).map(([k, v]) => ({ key: k, tokens: v, label: NAMES[k] || k, color: toolVar(k) }));
+  // Accounts wear their tool's hue; a tool's 2nd/3rd account gets a lighter tint of it.
+  const seen = {};
+  const acctRows = [...d.accounts].sort((a, b) => b.tokens - a.tokens).map(a => {
+    const [p, n] = a.key.split(":"), i = seen[p] = (seen[p] ?? -1) + 1;
+    const color = i === 0 ? toolVar(p) : `color-mix(in srgb, ${toolVar(p)} ${i === 1 ? 55 : 32}%, var(--ground))`;
+    return { key: a.key, tokens: a.tokens, color, label: n && n !== p ? `${NAMES[p] || p} ${n}` : NAMES[p] || p };
+  });
+  $("#waffles").innerHTML = [
+    waffle("Tools", toolRows, true),
+    waffle("Accounts", acctRows),
+    waffle("Models", d.models.map(m => ({ key: m.key, tokens: m.tokens, label: m.key }))),
+    waffle("Projects", d.projects.filter(p => !p.key.startsWith("(")).map(p => ({ key: p.key, tokens: p.tokens, label: p.key }))),
+  ].join("");
+}
+// A 10x10 waffle: the pixel take on a pie chart. Top 5 + Other, largest-remainder rounding.
+function waffle(title, rows, fixedColors) {
+  rows = rows.filter(r => r.tokens > 0).sort((a, b) => b.tokens - a.tokens);
+  const total = rows.reduce((s, r) => s + r.tokens, 0);
+  if (!total) return `<div class="waffle"><h3>${esc(title)}</h3><p class="note">No usage in this period.</p></div>`;
+  let top = rows.slice(0, 5);
+  if (rows.length > 5) top.push({ key: "Other", label: `${rows.length - 5} more`, tokens: rows.slice(5).reduce((s, r) => s + r.tokens, 0), color: "var(--c-other)" });
+  top = top.map((r, i) => ({ ...r, color: r.color || (fixedColors ? toolVar(r.key) : SLOT_VARS[i] || "var(--c-other)"), exact: r.tokens / total * 100 }));
+  top.forEach(r => r.cells = Math.floor(r.exact));
+  let left = 100 - top.reduce((s, r) => s + r.cells, 0);
+  [...top].sort((a, b) => (b.exact % 1) - (a.exact % 1)).forEach(r => { if (left > 0) { r.cells++; left--; } });
+  const cells = top.flatMap(r => Array(r.cells).fill(`<i style="background:${r.color}" title="${esc(r.label)}"></i>`)).join("");
+  return `<div class="waffle"><h3>${esc(title)}</h3>
+    <div class="waffle-grid" role="img" aria-label="${esc(title)} share">${cells}</div>
+    <ul>${top.map(r => `<li>${sq(r.color)}<span title="${esc(r.label)}">${esc(r.label)}</span><b>${r.exact < 1 ? "<1" : Math.round(r.exact)}%</b></li>`).join("")}</ul>
+  </div>`;
 }
 
 // ------------------------------------------------------------------ project / model / account tables
@@ -612,6 +650,30 @@ $("#sess-items").addEventListener("keydown", e => {
 });
 
 // ------------------------------------------------------------------ accounts / providers
+const MULTI = { claude: "claude_accounts", codex: "codex_accounts" };
+const PATH_FIELD = { copilot: "copilot_home", opencode: "opencode_db" };
+const ADD_GUIDE = {
+  claude: {
+    title: "Claude Code account",
+    blurb: "Each Claude account lives in its own config folder.",
+    steps: [
+      "Already use ccam or a second config folder? Press <b>Scan this computer</b> and it shows up.",
+      "New account: open a terminal and run <code>CLAUDE_CONFIG_DIR=~/.claude-work claude</code> (PowerShell: <code>$env:CLAUDE_CONFIG_DIR=\"$HOME\\.claude-work\"; claude</code>), then sign in.",
+      "Back here, press <b>Scan this computer</b>, or pick the folder yourself.",
+    ],
+  },
+  codex: {
+    title: "Codex account",
+    blurb: "Each Codex account lives in its own CODEX_HOME folder.",
+    steps: [
+      "Open a terminal and run <code>CODEX_HOME=~/.codex-work codex login</code> (PowerShell: <code>$env:CODEX_HOME=\"$HOME\\.codex-work\"; codex login</code>).",
+      "Back here, press <b>Scan this computer</b>, or pick the folder yourself.",
+    ],
+  },
+  gemini: { title: "Gemini (Antigravity)", blurb: "Read from Antigravity's conversation folders.", steps: ["Install and use the Antigravity CLI or IDE once; its conversations appear automatically."] },
+  copilot: { title: "GitHub Copilot", blurb: "Token counts come from the Copilot CLI.", steps: ["Install the Copilot CLI and use it once.", "For premium-request limits, sign in to the GitHub CLI: <code>gh auth login</code>.", "Copilot keeps its data somewhere else? Use <b>Change folder</b> on its row."] },
+  opencode: { title: "opencode", blurb: "Every model provider you use in opencode shows up as an account.", steps: ["Use opencode once; providers appear automatically.", "Database somewhere else? Use <b>Change folder</b> on its row."] },
+};
 async function renderProviders() {
   const [list, cfg] = await Promise.all([invoke("providers"), invoke("get_config")]);
   state.cfg = cfg;
@@ -626,12 +688,16 @@ async function renderProviders() {
       </div>
       <div>${p.accounts.map(a => `
         <div class="acct">
-          ${p.id === "claude" ? `<input value="${esc(a.label)}" data-rename="${esc(a.label)}" aria-label="Account name" title="Rename this account" />` : `<span>${esc(a.label)}</span>`}
+          ${MULTI[p.id] ? `<input value="${esc(a.label)}" data-rename="${esc(a.label)}" data-provider="${p.id}" aria-label="Account name" title="Rename this account" />` : `<span>${esc(a.label)}</span>`}
           <span class="path" title="${esc(a.path)}">${esc(a.path)}</span>
           ${loginTag(a)}
           <span class="cnt">${a.events ? `${fmtInt(a.events)} calls · ${ago(a.last)}` : "no usage yet"}</span>
-          ${a.removable ? `<button class="btn danger" data-remove="${esc(a.path)}" title="Stop tracking this folder">Remove</button>` : "<span></span>"}
+          ${a.removable && MULTI[p.id] ? `<button class="btn danger" data-remove="${esc(a.path)}" data-provider="${p.id}" title="Stop tracking this folder">Remove</button>` : "<span></span>"}
         </div>`).join("")}
+        <div class="prov-add">
+          ${MULTI[p.id] ? `<button class="btn" data-add="${p.id}">Add ${esc(NAMES[p.id])} account</button>` : ""}
+          ${PATH_FIELD[p.id] ? `<button class="btn" data-change="${p.id}">Change folder</button>` : ""}
+        </div>
       </div>
     </div>`).join("");
   const w = $("#welcome");
@@ -645,6 +711,75 @@ async function renderProviders() {
     $("#welcome-ok").onclick = () => { localStorage.setItem("onboarded", "1"); w.hidden = true; showPage("overview"); };
   } else w.hidden = true;
 }
+function openAdd(tool) {
+  $("#add-panel").hidden = false;
+  $("#add-tools").innerHTML = TOOL_ORDER.map(t => `<button class="add-tool${t === tool ? " on" : ""}" data-pick="${t}"><strong>${sq(toolVar(t))}${esc(ADD_GUIDE[t].title)}</strong><span>${esc(ADD_GUIDE[t].blurb)}</span></button>`).join("");
+  const g = tool && ADD_GUIDE[tool];
+  $("#add-body").innerHTML = g ? `<ol class="steps">${g.steps.map(x => `<li>${x}</li>`).join("")}</ol>
+    <div class="add-actions">
+      <button class="btn primary" data-scan="1">Scan this computer</button>
+      ${MULTI[tool] ? `<button class="btn" data-add="${tool}">Pick the folder…</button>` : ""}
+      ${PATH_FIELD[tool] ? `<button class="btn" data-change="${tool}">Pick the folder…</button>` : ""}
+    </div><p class="note" id="add-result"></p>` : "";
+  $("#add-panel").scrollIntoView({ block: "nearest" });
+}
+async function scanAccounts() {
+  const added = await invoke("detect_accounts");
+  const msg = added.length ? `Found ${added.join(", ")}.` : "No new accounts found. Make sure you signed in once, then try again.";
+  $("#status").textContent = added.length ? `found ${added.join(", ")}` : "no new accounts";
+  await renderProviders();
+  const r = $("#add-result"); if (r) r.textContent = msg;
+}
+async function addFolder(tool) {
+  if (!T?.dialog) return;
+  const dir = await T.dialog.open({ directory: true, title: `Pick the ${NAMES[tool]} folder for this account` });
+  if (!dir) return;
+  const cfg = await invoke("get_config");
+  const field = MULTI[tool];
+  if (tool === "codex" && !cfg.codex_accounts.length) {
+    const def = (await invoke("providers")).find(p => p.id === "codex")?.accounts?.[0];
+    if (def) cfg.codex_accounts.push({ label: def.label, dir: def.path });
+  }
+  const strip = tool === "claude" ? /^\.claude[-_]?/ : /^\.codex[-_]?/;
+  const base = String(dir).split(/[\\/]/).filter(Boolean).pop().replace(strip, "") || tool;
+  let label = tool === "codex" && base !== "codex" ? `codex-${base}` : base, n = 2;
+  while (cfg[field].some(a => a.label === label)) label = `${base}-${n++}`;
+  cfg[field].push({ label, dir });
+  cfg.ignored_claude_dirs = (cfg.ignored_claude_dirs || []).filter(d => d !== dir);
+  await invoke("save_config", { cfg }); await renderProviders();
+  const r = $("#add-result"); if (r) r.textContent = `Added ${label}. Its history is being imported.`;
+}
+async function changeFolder(tool) {
+  if (!T?.dialog) return;
+  const isDb = tool === "opencode";
+  const picked = await T.dialog.open(isDb ? { title: "Pick opencode.db", filters: [{ name: "opencode database", extensions: ["db"] }] } : { directory: true, title: `Pick the ${NAMES[tool]} folder` });
+  if (!picked) return;
+  const cfg = await invoke("get_config");
+  cfg[PATH_FIELD[tool]] = picked;
+  await invoke("save_config", { cfg }); renderProviders();
+}
+$("#add-open").onclick = () => openAdd(null);
+$("#add-close").onclick = () => { $("#add-panel").hidden = true; };
+$("#detect").onclick = scanAccounts;
+$("#page-providers-hook")?.remove();
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-pick],[data-scan],[data-add],[data-change],[data-remove]");
+  if (!t || !t.closest('.page[data-page="providers"]')) return;
+  if (t.dataset.pick) return openAdd(t.dataset.pick);
+  if (t.dataset.scan) return scanAccounts();
+  if (t.dataset.add) return addFolder(t.dataset.add);
+  if (t.dataset.change) return changeFolder(t.dataset.change);
+  if (t.dataset.remove) {
+    const cfg = await invoke("get_config"), dir = t.dataset.remove, tool = t.dataset.provider;
+    if (tool === "codex" && !cfg.codex_accounts.length) {
+      const all = (await invoke("providers")).find(p => p.id === "codex")?.accounts || [];
+      cfg.codex_accounts = all.map(a => ({ label: a.label, dir: a.path }));
+    }
+    cfg[MULTI[tool]] = cfg[MULTI[tool]].filter(a => a.dir !== dir);
+    cfg.ignored_claude_dirs = [...(cfg.ignored_claude_dirs || []), dir];
+    await invoke("save_config", { cfg }); renderProviders();
+  }
+});
 $("#providers-list").addEventListener("change", async e => {
   const t = e.target;
   if (t.dataset.toggle) {
@@ -655,36 +790,10 @@ $("#providers-list").addEventListener("change", async e => {
   } else if (t.dataset.rename !== undefined) {
     const nv = t.value.trim();
     if (!nv || nv === t.dataset.rename) { t.value = t.dataset.rename; return; }
-    await invoke("rename_account", { provider: "claude", old: t.dataset.rename, new: nv });
+    await invoke("rename_account", { provider: t.dataset.provider, old: t.dataset.rename, new: nv });
     t.dataset.rename = nv; $("#status").textContent = `renamed to ${nv}`;
   }
 });
-$("#providers-list").addEventListener("click", async e => {
-  const b = e.target.closest("[data-remove]"); if (!b) return;
-  const cfg = await invoke("get_config"), dir = b.dataset.remove;
-  cfg.claude_accounts = cfg.claude_accounts.filter(a => a.dir !== dir);
-  cfg.ignored_claude_dirs = [...(cfg.ignored_claude_dirs || []), dir];
-  await invoke("save_config", { cfg }); renderProviders();
-});
-$("#detect").onclick = async () => {
-  $("#detect").textContent = "Scanning…";
-  const added = await invoke("detect_accounts");
-  $("#detect").textContent = "Scan for accounts";
-  $("#status").textContent = added.length ? `found ${added.join(", ")}` : "no new accounts found";
-  renderProviders();
-};
-$("#add-claude").onclick = async () => {
-  if (!T?.dialog) return;
-  const dir = await T.dialog.open({ directory: true, title: "Pick a Claude Code config folder (it contains a projects folder)" });
-  if (!dir) return;
-  const cfg = await invoke("get_config");
-  const base = String(dir).split(/[\\/]/).filter(Boolean).pop().replace(/^\.claude[-_]?/, "") || "account";
-  let label = base, n = 2;
-  while (cfg.claude_accounts.some(a => a.label === label)) label = `${base}-${n++}`;
-  cfg.claude_accounts.push({ label, dir });
-  cfg.ignored_claude_dirs = (cfg.ignored_claude_dirs || []).filter(d => d !== dir);
-  await invoke("save_config", { cfg }); renderProviders();
-};
 
 // ------------------------------------------------------------------ settings
 async function renderSettings() {
@@ -826,6 +935,21 @@ if (T?.window) {
     if (w === "min") win.minimize(); else if (w === "max") win.toggleMaximize(); else if (w === "close") win.close();
   });
 }
+// Redraw size-dependent graphics whenever their box changes (window resize, layout settling).
+const sizeWatch = new ResizeObserver(entries => {
+  if (!state.data) return;
+  for (const e of entries) {
+    const el = e.target;
+    if (!el.offsetParent) continue;
+    const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+    if (!w || !h || el.dataset.size === `${w}x${h}`) continue;
+    el.dataset.size = `${w}x${h}`;
+    if (el.id === "chart") renderChart(state.data.series);
+    else if (el.id === "hours") renderHours(el, state.data.heat_hours);
+    else if (el.classList.contains("calendar")) renderCalendar(el, state.data.heat_days);
+  }
+});
+["#chart", "#hours", ...$$(".calendar")].forEach(x => sizeWatch.observe(typeof x === "string" ? $(x) : x));
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (state.data && ["overview", "activity"].includes(state.page)) render(); }, 150); });
 T?.event.listen("updated", () => { if (!["settings", "providers"].includes(state.page)) load(); else invoke("snapshot").then(s => { state.snap = s; renderSideFoot(); }); });
 setInterval(() => { if (!state.snap) return; renderSideFoot(); if (state.page === "overview") renderResets($('.page[data-page="overview"] .resets-host'), state.snap, true); if (state.page === "resets") renderResetsPage(); }, 30_000);

@@ -29,7 +29,7 @@ struct State {
     prev: [i64; 5],
 }
 
-pub fn collect(conn: &Connection, home: &Path) -> Batch {
+pub fn collect(conn: &Connection, home: &Path, label: &str) -> Batch {
     let mut b = Batch::default();
     let mut newest_limit_ts = 0i64;
     for dir in ["sessions", "archived_sessions"] {
@@ -134,7 +134,7 @@ pub fn collect(conn: &Connection, home: &Path) -> Batch {
                             if ts > newest_limit_ts {
                                 newest_limit_ts = ts;
                                 b.limits.retain(|l| l.provider != "codex");
-                                b.limits.extend(limits_from_log(rl, ts));
+                                b.limits.extend(limits_from_log(rl, ts, label));
                             }
                         }
                         let t = &p["info"]["total_token_usage"];
@@ -161,7 +161,7 @@ pub fn collect(conn: &Connection, home: &Path) -> Batch {
                         b.events.push(Event {
                             id: format!("{session}:{}", cur[4]),
                             provider: "codex".into(),
-                            account: "codex".into(),
+                            account: label.to_string(),
                             session_id: Some(session),
                             cwd: st.cwd.clone(),
                             project: None,
@@ -196,7 +196,7 @@ pub fn window_label(minutes: i64) -> (&'static str, &'static str) {
     }
 }
 
-fn limits_from_log(rl: &serde_json::Value, ts: i64) -> Vec<Limit> {
+fn limits_from_log(rl: &serde_json::Value, ts: i64, account: &str) -> Vec<Limit> {
     let mut out = Vec::new();
     for w in ["primary", "secondary"] {
         let x = &rl[w];
@@ -206,7 +206,7 @@ fn limits_from_log(rl: &serde_json::Value, ts: i64) -> Vec<Limit> {
         let (key, label) = window_label(i(x, &["window_minutes"]));
         out.push(Limit {
             provider: "codex".into(),
-            account: "codex".into(),
+            account: account.to_string(),
             key: key.into(),
             label: label.into(),
             used_percent: x["used_percent"].as_f64().unwrap_or(0.0),
