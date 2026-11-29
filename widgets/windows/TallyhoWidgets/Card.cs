@@ -45,7 +45,7 @@ static class Card
                 Col("auto", Text(Usd(head?["cost"]), subtle: true, size: "Small", align: "Right"), vAlign: "Bottom")),
         };
         if (spark.Count > 0)
-            body.Add(Img(Pixel.Columns(spark, Pixel.Tool(TopTool(s)), rows: size == "large" ? 12 : 8, size: size == "small" ? 3 : 4, gap: 1, across: size == "small" ? 1 : 2), "Last 14 days", spacing: "Small"));
+            body.Add(Img(Pixel.Columns(spark, Pixel.Tool(TopTool(s)), rows: size == "large" ? 10 : 7, size: 10, gap: 3, across: size == "small" ? 1 : 2), "Last 14 days", spacing: "Medium"));
         if (size == "small")
         {
             var top = Limits(s).FirstOrDefault(l => l["visible"]?.GetValue<bool>() == true);
@@ -111,7 +111,7 @@ static class Card
             Text("Next reset", subtle: true, size: "Small"),
             Text(Countdown(n), weight: "Bolder", size: "ExtraLarge", spacing: "None"),
             Text($"{Who(n)} · {n["label"]}", size: "Small", wrap: true, spacing: "Small"),
-            Img(Pixel.Meter(Pct(n), Pixel.Tool(n["provider"]!.GetValue<string>()), cells: size == "small" ? 16 : 25), "used", spacing: "Small"),
+            Img(Pixel.Meter(Pct(n), Pixel.Tool(n["provider"]!.GetValue<string>()), cells: size == "small" ? 14 : 20), "used", spacing: "Small"),
             Text($"{Pct(n):0}% used · {Local(n["resets_at"]!.GetValue<long>())}", subtle: true, size: "Small", spacing: "Small"),
         };
         foreach (var l in up.Skip(1))
@@ -135,10 +135,10 @@ static class Card
                 Col("auto", Text(Usd(s["today"]?["cost"]), subtle: true, size: "Small", align: "Right"), vAlign: "Bottom")),
         };
         if (total == 0) { body.Add(Text("Nothing yet today.", subtle: true, size: "Small")); return body; }
-        body.Add(Img(Pixel.Split(tools.Select(t => (t.T, Pixel.Tool(t.P))).ToList(), cells: size == "small" ? 16 : 30), "share by tool", spacing: "Small"));
+        body.Add(Img(Pixel.Split(tools.Select(t => (t.T, Pixel.Tool(t.P))).ToList(), cells: size == "small" ? 14 : 20), "share by tool", spacing: "Medium"));
         foreach (var t in tools.Take(size == "small" ? 2 : 5))
             body.Add(Row(
-                Col("auto", Img(Pixel.Swatch(Pixel.Tool(t.P)), Names.GetValueOrDefault(t.P, t.P)), vAlign: "Center"),
+                Col("auto", Img(Pixel.Swatch(Pixel.Tool(t.P), 10), Names.GetValueOrDefault(t.P, t.P), stretch: false), vAlign: "Center"),
                 Col("stretch", Text(Names.GetValueOrDefault(t.P, t.P), size: "Small")),
                 Col("auto", Text($"{Tok(t.T)}  {100.0 * t.T / total:0}%", size: "Small", subtle: true))).Space("Small"));
         return body;
@@ -152,7 +152,7 @@ static class Card
         {
             Row(Col("stretch", Text(compact ? $"{Names.GetValueOrDefault(Prov(l), Prov(l))} {l["label"]}" : $"{Who(l)} · {l["label"]}", size: "Small")),
                 Col("auto", Text(pct >= 100 ? "full" : $"{pct:0}%", weight: "Bolder", size: "Small", color: pct >= 90 ? "Attention" : null))),
-            Img(Pixel.Meter(pct, Pixel.Tool(Prov(l)), cells: compact ? 16 : 25), "used", spacing: "Small"),
+            Img(Pixel.Meter(pct, Pixel.Tool(Prov(l)), cells: compact ? 14 : 20), "used", spacing: "Small"),
         };
         if (Live(l) && pct > 0) items.Add(Text($"resets in {Countdown(l)}", subtle: true, size: "Small", spacing: "None"));
         return new JsonObject { ["type"] = "Container", ["spacing"] = "Small", ["items"] = items };
@@ -164,7 +164,7 @@ static class Card
         string when = pct == 0 ? "unused" : Live(l) ? Countdown(l) : "–";
         return Row(
             Col("50px", Text(l["label"]!.GetValue<string>().Replace(" requests", ""), size: "Small", subtle: true), vAlign: "Center"),
-            Col("stretch", Img(Pixel.Meter(pct, Pixel.Tool(Prov(l)), cells: 20, size: 5, gap: 2), "used"), vAlign: "Center"),
+            Col("stretch", Img(Pixel.Meter(pct, Pixel.Tool(Prov(l)), cells: 12), "used"), vAlign: "Center"),
             Col("40px", Text(pct >= 100 ? "full" : $"{pct:0}%", size: "Small", weight: "Bolder", align: "Right", color: pct >= 90 ? "Attention" : null), vAlign: "Center"),
             Col("60px", Text(when, size: "Small", subtle: true, align: "Right"), vAlign: "Center")).Space("Small");
     }
@@ -217,9 +217,11 @@ static class Card
     static JsonObject Stat(string label, string value) =>
         new() { ["type"] = "Column", ["width"] = "stretch", ["items"] = new JsonArray(Text(label, subtle: true, size: "Small"), Text(value, weight: "Bolder", spacing: "None")) };
 
-    static JsonObject Img(string url, string alt, string? spacing = null)
+    // Pixel graphics are drawn large and stretched to the widget's width, so they
+    // keep their proportions on every board size instead of rendering tiny.
+    static JsonObject Img(string url, string alt, string? spacing = null, bool stretch = true)
     {
-        var i = new JsonObject { ["type"] = "Image", ["url"] = url, ["altText"] = alt, ["size"] = "Auto" };
+        var i = new JsonObject { ["type"] = "Image", ["url"] = url, ["altText"] = alt, ["size"] = stretch ? "Stretch" : "Auto" };
         if (spacing != null) i["spacing"] = spacing;
         return i;
     }
