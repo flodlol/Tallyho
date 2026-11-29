@@ -227,6 +227,7 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
             <h2 class="px">This device</h2>
             <label class="field"><span>Device name</span><input name="device_name" /></label>
             <label class="check"><input type="checkbox" id="autostart" /> Start Tallyho when I log in</label>
+            <label class="check mac-only" hidden><input type="checkbox" name="show_in_dock" /> Show Tallyho in the Dock (it's always in the menu bar)</label>
           </div>
           <div class="set">
             <h2 class="px">Menu bar and widget</h2>
@@ -251,6 +252,30 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
             <button type="button" class="btn" id="add-sub">Add subscription</button>
           </div>
           <div class="set-actions"><span class="note" id="save-note"></span><button type="submit" class="btn primary">Save settings</button></div>
+          <div class="set set-manual">
+            <h2 class="px">Add past usage</h2>
+            <small>For usage Tallyho can't see, like from before you installed it or a tool it doesn't read. Fill in a total if that.s all you know (it then has no API value unless you enter one), or open "I know the split" to have it priced at today.s list price.</small>
+            <div class="manual-form" id="manual-form">
+              <label class="field"><span>Day</span><input type="date" data-m="date" /></label>
+              <label class="field"><span>Tool</span><span class="pick"><select data-m="provider"></select></span></label>
+              <label class="field"><span>Account</span><input data-m="account" list="acct-list" placeholder="e.g. main" /></label>
+              <label class="field"><span>Model</span><input data-m="model" list="model-list" placeholder="optional" /></label>
+              <label class="field"><span>Total tokens</span><input type="number" min="0" data-m="total" placeholder="e.g. 25000000" /></label>
+              <label class="field"><span>API value ($)</span><input type="number" min="0" step="0.01" data-m="cost" placeholder="optional" /></label>
+              <label class="field wide"><span>Note</span><input data-m="note" placeholder="optional, e.g. before Tallyho" /></label>
+              <details class="wide split"><summary>I know the split</summary>
+                <div class="manual-split">
+                  <label class="field"><span>Input</span><input type="number" min="0" data-m="input" /></label>
+                  <label class="field"><span>Output</span><input type="number" min="0" data-m="output" /></label>
+                  <label class="field"><span>Cache read</span><input type="number" min="0" data-m="cache_read" /></label>
+                  <label class="field"><span>Cache write</span><input type="number" min="0" data-m="cache_write" /></label>
+                </div>
+              </details>
+              <div class="wide manual-actions"><button type="button" class="btn primary" id="manual-add">Add usage</button><span class="note" id="manual-note"></span></div>
+            </div>
+            <datalist id="acct-list"></datalist><datalist id="model-list"></datalist>
+            <div class="ledger"><table id="manual-table"></table></div>
+          </div>
         </form>
       </section>
 

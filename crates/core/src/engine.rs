@@ -138,11 +138,14 @@ impl Engine {
         Ok(())
     }
 
-    /// Recomputes API-rate cost for this device's events (after price updates).
+    /// Fills in API-rate cost for events that don't have one yet (e.g. a model
+    /// that wasn't in the price list when it was used). Events that already
+    /// have a cost keep it: usage is valued at the price of its own time, so
+    /// later price changes never rewrite history.
     pub fn reprice(&mut self) -> Result<usize> {
         let mut st = self.conn.prepare(
             "SELECT id, model, input, output, cache_read, cache_write, reported_cost FROM events
-             WHERE device=?1 AND source NOT LIKE '%stats-cache'",
+             WHERE device=?1 AND cost IS NULL AND source NOT LIKE '%stats-cache'",
         )?;
         let rows: Vec<(String, Option<f64>)> = st
             .query_map([&self.cfg.device_id], |r| {
@@ -205,6 +208,73 @@ impl Engine {
         Ok(())
     }
 
+    /// Adds usage by hand (e.g. from before Tallyho was installed).
+    pub fn add_manual(&mut self, m: &ManualEntry) -> Result<String> {
+        let day = chrono::NaiveDate::parse_from_str(&m.date, "%Y-%m-%d").map_err(|_| anyhow::anyhow!("Use a date like 2026-11-29."))?;
+        let ts = day
+            .and_hms_opt(12, 0, 0)
+            .and_then(|n| n.and_local_timezone(chrono::Local).single())
+            .map(|d| d.timestamp_millis())
+            .ok_or_else(|| anyhow::anyhow!("invalid date"))?;
+        let split = m.input + m.output + m.cache_read + m.cache_write;
+        if split == 0 && m.total <= 0 {
+            anyhow::bail!("Enter a number of tokens.");
+        }
+        let id = format!("manual:{}:{}", crate::model::now_ms(), std::process::id());
+        let ev = Event {
+            id: id.clone(),
+            provider: m.provider.clone(),
+            account: if m.account.trim().is_empty() { m.provider.clone() } else { m.account.trim().to_string() },
+            session_id: Some(id.clone()),
+            project: m.project.clone().filter(|p| !p.trim().is_empty()),
+            model: m.model.clone().filter(|x| !x.trim().is_empty()),
+            ts,
+            input: m.input,
+            output: m.output,
+            cache_read: m.cache_read,
+            cache_write: m.cache_write,
+            total_override: (split == 0).then_some(m.total),
+            reported_cost: m.cost,
+            source: "manual",
+            ..Default::default()
+        };
+        let price = |e: &Event| m.cost.or_else(|| self.pricing.cost(e));
+        let cost = price(&ev);
+        db::upsert_events(&mut self.conn, &self.cfg.device_id.clone(), std::slice::from_ref(&ev), &mut |_, e| e.project.clone(), &|_| cost)?;
+        if let Some(note) = m.note.as_ref().filter(|n| !n.trim().is_empty()) {
+            db::upsert_metas(&mut self.conn, &[crate::collectors::SessionMeta { provider: "manual", session_id: id.clone(), title: Some(note.trim().to_string()), branch: None }])?;
+            self.conn.execute("UPDATE session_meta SET provider=?1 WHERE session_id=?2", params![m.provider, id])?;
+        }
+        Ok(id)
+    }
+
+    pub fn manual_entries(&self) -> Result<Vec<serde_json::Value>> {
+        let mut st = self.conn.prepare(
+            "SELECT e.id, e.provider, e.account, e.model, e.project, e.ts, e.total, e.cost, m.title FROM events e
+             LEFT JOIN session_meta m ON m.session_id = e.session_id AND m.provider = e.provider
+             WHERE e.source='manual' ORDER BY e.ts DESC",
+        )?;
+        let rows = st
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?, "provider": r.get::<_, String>(1)?, "account": r.get::<_, String>(2)?,
+                    "model": r.get::<_, Option<String>>(3)?, "project": r.get::<_, Option<String>>(4)?, "ts": r.get::<_, i64>(5)?,
+                    "tokens": r.get::<_, i64>(6)?, "cost": r.get::<_, Option<f64>>(7)?, "note": r.get::<_, Option<String>>(8)?,
+                }))
+            })?
+            .filter_map(|r| r.ok())
+            .collect();
+        Ok(rows)
+    }
+
+    pub fn delete_manual(&mut self, id: &str) -> Result<()> {
+        if !id.starts_with("manual:") {
+            anyhow::bail!("only manual entries can be removed");
+        }
+        self.conn.execute("DELETE FROM events WHERE id=?1 AND source='manual'", [id])?;
+        Ok(())
+    }
+
     pub fn sync(&mut self) -> Result<Vec<String>> {
         match self.cfg.sync_dir.clone() {
             Some(dir) => sync::run(&mut self.conn, &dir, &self.cfg.device_id, &self.cfg.device_name),
@@ -250,4 +320,34 @@ fn insert_new(
             .collect()
     };
     db::upsert_events(conn, device, &fresh, resolve, price)
+}
+
+/// A usage entry typed in by hand.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct ManualEntry {
+    /// YYYY-MM-DD
+    pub date: String,
+    pub provider: String,
+    #[serde(default)]
+    pub account: String,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub input: i64,
+    #[serde(default)]
+    pub output: i64,
+    #[serde(default)]
+    pub cache_read: i64,
+    #[serde(default)]
+    pub cache_write: i64,
+    /// Used when no split is given.
+    #[serde(default)]
+    pub total: i64,
+    /// Overrides the price-list value.
+    #[serde(default)]
+    pub cost: Option<f64>,
+    #[serde(default)]
+    pub note: Option<String>,
 }

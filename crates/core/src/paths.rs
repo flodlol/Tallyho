@@ -26,7 +26,11 @@ pub fn snapshot_path() -> PathBuf {
 
 /// macOS widget extensions are sandboxed and can only read their App Group
 /// container, so the snapshot is mirrored there too.
-pub const MACOS_APP_GROUP: &str = "group.app.tallyho";
+/// Signed macOS builds set TALLYHO_APP_GROUP to "<TEAMID>.tallyho" at compile time.
+pub const MACOS_APP_GROUP: &str = match option_env!("TALLYHO_APP_GROUP") {
+    Some(g) => g,
+    None => "group.app.tallyho",
+};
 
 pub fn extra_snapshot_paths() -> Vec<PathBuf> {
     let mut v = Vec::new();

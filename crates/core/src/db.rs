@@ -214,6 +214,22 @@ pub fn save_limits(conn: &Connection, limits: &[Limit]) -> Result<()> {
     Ok(())
 }
 
+/// Merges limits seen by another device: newer readings win. Lets an account
+/// that only lives on another computer show its limits here too.
+pub fn merge_limits(conn: &Connection, rows: &[Limit]) -> Result<usize> {
+    let mut n = 0;
+    for l in rows.iter().filter(|l| l.key != "_status" && l.error.is_none()) {
+        n += conn.execute(
+            "INSERT INTO limits(id,provider,account,key,label,used_percent,resets_at,detail,fetched_at,error)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,NULL)
+             ON CONFLICT(id) DO UPDATE SET used_percent=?6, resets_at=?7, detail=?8, fetched_at=?9, label=?5
+             WHERE excluded.fetched_at > limits.fetched_at",
+            params![l.id(), l.provider, l.account, l.key, l.label, l.used_percent, l.resets_at, l.detail, l.fetched_at],
+        )?;
+    }
+    Ok(n)
+}
+
 pub fn load_limits(conn: &Connection) -> Result<Vec<Limit>> {
     let mut st = conn.prepare(
         "SELECT provider,account,key,label,used_percent,resets_at,detail,fetched_at,error FROM limits

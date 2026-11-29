@@ -74,6 +74,7 @@ fn export(conn: &Connection, dir: &Path, device_id: &str, device_name: &str) -> 
             [device_id],
         )
         .and_then(|_| {
+            conn.execute("INSERT OR REPLACE INTO ex.limits SELECT * FROM main.limits WHERE key != '_status' AND error IS NULL", [])?;
             conn.execute(
                 "INSERT OR IGNORE INTO ex.session_meta SELECT m.* FROM main.session_meta m
                  WHERE EXISTS(SELECT 1 FROM main.events e WHERE e.device=?1 AND e.provider=m.provider AND e.session_id=m.session_id)",
@@ -122,6 +123,9 @@ fn import(conn: &mut Connection, path: &Path, device_id: &str) -> Result<usize> 
                 params![p, s, t, b],
             )?;
         }
+    }
+    if let Ok(limits) = db::load_limits(&src) {
+        db::merge_limits(&tx, &limits)?;
     }
     tx.execute(
         "INSERT OR REPLACE INTO devices(id,name,synced_at) VALUES(?1,?2,?3)",

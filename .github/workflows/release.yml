@@ -46,8 +46,19 @@ jobs:
           - platform: macos-latest
             args: "--target x86_64-apple-darwin"
     runs-on: ${{ matrix.platform }}
+    env:
+      # Set these repository secrets to sign + notarize the Mac app and embed the widget.
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Build and sign the macOS widget
+        if: matrix.platform == 'macos-latest' && env.APPLE_TEAM_ID != ''
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: bash scripts/macos-widget.sh "${{ matrix.args }}"
 
       - uses: actions/setup-node@v4
         with:
@@ -63,7 +74,27 @@ jobs:
         working-directory: app
         run: npm install
 
+      # Signed + notarized Mac build (when the Apple secrets are set).
       - uses: tauri-apps/tauri-action@v0
+        if: matrix.platform == 'macos-latest' && env.APPLE_TEAM_ID != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+        with:
+          projectPath: app
+          releaseId: ${{ needs.create-release.outputs.id }}
+          includeUpdaterJson: true
+          args: ${{ matrix.args }} ${{ env.EXTRA_TAURI_ARGS }}
+
+      # Windows, and unsigned Mac builds while the Apple secrets aren't set.
+      - uses: tauri-apps/tauri-action@v0
+        if: matrix.platform != 'macos-latest' || env.APPLE_TEAM_ID == ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs the update bundles; the app only installs updates signed with this key.

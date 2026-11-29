@@ -130,8 +130,16 @@ pub fn renewals(cfg: &Config) -> Vec<Renewal> {
 pub fn build(c: &Connection, cfg: &Config) -> Result<Snapshot> {
     // Only show limits for accounts that are configured now (removed or renamed
     // accounts can leave rows behind).
-    let claude: Vec<String> = cfg.claude_accounts.iter().map(|a| a.label.clone()).collect();
-    let codex: Vec<String> = cfg.codex_list().iter().map(|a| a.label.clone()).collect();
+    let mut claude: Vec<String> = cfg.claude_accounts.iter().map(|a| a.label.clone()).collect();
+    let mut codex: Vec<String> = cfg.codex_list().iter().map(|a| a.label.clone()).collect();
+    // Accounts that exist on linked devices count too.
+    if let Ok(mut st) = c.prepare("SELECT DISTINCT provider, account FROM events WHERE device != ?1 AND provider IN ('claude','codex')") {
+        if let Ok(rows) = st.query_map([&cfg.device_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) {
+            for (p, a) in rows.flatten() {
+                if p == "claude" { claude.push(a) } else { codex.push(a) }
+            }
+        }
+    }
     let limits: Vec<Limit> = db::load_limits(c)?
         .into_iter()
         .filter(|l| match l.provider.as_str() {

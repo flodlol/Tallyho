@@ -344,6 +344,9 @@ impl Lan {
                         params![m[0].as_str(), m[1].as_str(), m[2].as_str(), m[3].as_str()],
                     )?;
                 }
+                if let Ok(limits) = serde_json::from_value::<Vec<crate::model::Limit>>(body["limits"].clone()) {
+                    db::merge_limits(&tx, &limits)?;
+                }
                 if let Some(name) = body["name"].as_str() {
                     tx.execute("UPDATE peers SET name=?2 WHERE id=?1", params![peer, name])?;
                     tx.execute("INSERT OR REPLACE INTO devices(id,name,synced_at) VALUES(?1,?2,?3)", params![peer, name, now_ms()])?;
@@ -454,7 +457,9 @@ impl Lan {
                 metas.push(json!([p, s, t, b]));
             }
         }
-        let body = json!({ "rows": rows, "next": next, "metas": metas, "name": *self.0.name.lock().unwrap() });
+        // This device's view of every account's limits, so accounts that only live here show up there too.
+        let limits: Vec<crate::model::Limit> = db::load_limits(&c)?.into_iter().filter(|l| l.key != "_status" && l.error.is_none()).collect();
+        let body = json!({ "rows": rows, "next": next, "metas": metas, "limits": limits, "name": *self.0.name.lock().unwrap() });
         seal_box(&key, body.to_string().as_bytes())
     }
 }

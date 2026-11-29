@@ -184,6 +184,36 @@ fn lan_unlink(st: State<App>, id: String) -> Res<()> {
     lan(&st)?.unlink(&id).map_err(e)
 }
 
+// ---------------------------------------------------------------- manual usage
+#[tauri::command]
+fn manual_add(app: AppHandle, st: State<App>, entry: tallyho_core::engine::ManualEntry) -> Res<String> {
+    let id = st.eng.lock().map_err(e)?.add_manual(&entry).map_err(e)?;
+    let eng = st.eng.clone();
+    std::thread::spawn(move || cycle(&app, &eng, false));
+    Ok(id)
+}
+
+#[tauri::command]
+fn manual_list(st: State<App>) -> Res<Value> {
+    Ok(json!(st.eng.lock().map_err(e)?.manual_entries().map_err(e)?))
+}
+
+#[tauri::command]
+fn manual_delete(app: AppHandle, st: State<App>, id: String) -> Res<()> {
+    st.eng.lock().map_err(e)?.delete_manual(&id).map_err(e)?;
+    let eng = st.eng.clone();
+    std::thread::spawn(move || cycle(&app, &eng, false));
+    Ok(())
+}
+
+/// macOS: show or hide the Dock icon right away (the menu bar item stays).
+#[tauri::command]
+fn set_dock(app: AppHandle, show: bool) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(if show { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });
+    let _ = (app, show);
+}
+
 #[tauri::command]
 fn refresh(app: AppHandle, st: State<App>) -> Res<()> {
     let eng = st.eng.clone();
@@ -269,6 +299,8 @@ fn main() {
     let eng = Arc::new(Mutex::new(engine));
     let lan_cell: Arc<OnceLock<Lan>> = Arc::new(OnceLock::new());
     let start_hidden = std::env::args().any(|a| a == "--hidden");
+    #[allow(unused_variables)]
+    let show_in_dock = eng.lock().map(|g| g.cfg.show_in_dock).unwrap_or(true);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
@@ -282,10 +314,10 @@ fn main() {
             Some(vec!["--hidden"]),
         ))
         .manage(App { eng: eng.clone(), lan: lan_cell.clone() })
-        .invoke_handler(tauri::generate_handler![repo_stars, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink])
+        .invoke_handler(tauri::generate_handler![repo_stars, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink, manual_add, manual_list, manual_delete, set_dock])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            app.set_activation_policy(if show_in_dock { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });
 
             let handle = app.handle().clone();
             TrayIconBuilder::with_id("main")
@@ -364,6 +396,14 @@ fn main() {
                 let _ = w.hide();
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Tallyho");
+        .build(tauri::generate_context!())
+        .expect("error while building Tallyho")
+        .run(|app, ev| {
+            // macOS: clicking the Dock icon brings the window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = ev {
+                show_main(app);
+            }
+            let _ = (app, ev);
+        });
 }
