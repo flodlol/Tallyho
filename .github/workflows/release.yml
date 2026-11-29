@@ -73,7 +73,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
+          # The draft release is created by the build jobs; wait for it.
           for ($i = 0; $i -lt 30; $i++) {
-            gh release upload "${{ github.ref_name }}" Tallyho-Widget-x64.zip --clobber --repo "${{ github.repository }}" && break
+            gh release upload "${{ github.ref_name }}" Tallyho-Widget-x64.zip --clobber --repo "${{ github.repository }}"
+            if ($LASTEXITCODE -eq 0) { exit 0 }
             Start-Sleep 20
           }
+          exit 1

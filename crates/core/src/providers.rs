@@ -78,31 +78,37 @@ pub fn status(conn: &Connection, cfg: &Config) -> Vec<ProviderStatus> {
         accounts: claude_accounts,
     });
 
-    // Codex
-    let home = cfg.codex_home();
-    let auth = read_json(&home.join("auth.json"));
-    let (events, last) = usage(conn, "codex", Some("codex"));
+    // Codex: one account per CODEX_HOME folder.
+    let codex: Vec<AccountStatus> = cfg
+        .codex_list()
+        .into_iter()
+        .map(|a| {
+            let auth = read_json(&a.dir.join("auth.json"));
+            let (events, last) = usage(conn, "codex", Some(&a.label));
+            AccountStatus {
+                label: a.label.clone(),
+                path: a.dir.display().to_string(),
+                found: a.dir.join("sessions").exists(),
+                login: match &auth {
+                    Some(x) if x["tokens"]["access_token"].is_string() => "ok".into(),
+                    Some(_) => "api-key".into(),
+                    None => "missing".into(),
+                },
+                plan: None,
+                events,
+                last,
+                removable: true,
+            }
+        })
+        .collect();
     out.push(ProviderStatus {
         id: "codex".into(),
         name: "Codex".into(),
         enabled: on("codex"),
-        detected: home.join("sessions").exists(),
+        detected: codex.iter().any(|a| a.found),
         tokens_supported: true,
         note: None,
-        accounts: vec![AccountStatus {
-            label: "codex".into(),
-            path: home.display().to_string(),
-            found: home.join("sessions").exists(),
-            login: match &auth {
-                Some(a) if a["tokens"]["access_token"].is_string() => "ok".into(),
-                Some(_) => "api-key".into(),
-                None => "missing".into(),
-            },
-            plan: None,
-            events,
-            last,
-            removable: false,
-        }],
+        accounts: codex,
     });
 
     // Copilot CLI

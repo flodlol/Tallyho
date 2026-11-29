@@ -106,6 +106,9 @@ pub struct Config {
     pub claude_accounts: Vec<ClaudeAccount>,
     #[serde(default)]
     pub codex_home: Option<PathBuf>,
+    /// Codex accounts, one per CODEX_HOME folder. Empty = the default folder.
+    #[serde(default)]
+    pub codex_accounts: Vec<ClaudeAccount>,
     #[serde(default)]
     pub copilot_home: Option<PathBuf>,
     #[serde(default)]
@@ -173,6 +176,7 @@ impl Config {
             sync_dir: None,
             claude_accounts: vec![],
             codex_home: None,
+            codex_accounts: vec![],
             copilot_home: None,
             opencode_db: None,
             copilot_token_command: default_gh_cmd(),
@@ -197,6 +201,25 @@ impl Config {
             .chain(self.ignored_claude_dirs.iter().map(canon))
             .collect();
         let mut added = Vec::new();
+        // Codex: the default home plus any `~/.codex-*` folders.
+        let mut codex_found = vec![ClaudeAccount { label: "codex".into(), dir: self.codex_home() }];
+        if let Ok(rd) = std::fs::read_dir(paths::home()) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if let Some(rest) = name.strip_prefix(".codex-").or_else(|| name.strip_prefix(".codex_")) {
+                    codex_found.push(ClaudeAccount { label: format!("codex-{rest}"), dir: e.path() });
+                }
+            }
+        }
+        for a in codex_found {
+            let usable = a.dir.join("sessions").is_dir() || a.dir.join("auth.json").is_file();
+            let c = canon(&a.dir);
+            if !usable || known.contains(&c) || self.codex_accounts.iter().any(|x| canon(&x.dir) == c) {
+                continue;
+            }
+            added.push(a.label.clone());
+            self.codex_accounts.push(a);
+        }
         for a in discover_claude_accounts() {
             if known.contains(&canon(&a.dir)) {
                 continue;
@@ -211,6 +234,15 @@ impl Config {
             self.claude_accounts.push(ClaudeAccount { label, dir: a.dir });
         }
         added
+    }
+
+    /// Configured Codex accounts (the default folder when none are set).
+    pub fn codex_list(&self) -> Vec<ClaudeAccount> {
+        if self.codex_accounts.is_empty() {
+            vec![ClaudeAccount { label: "codex".into(), dir: self.codex_home() }]
+        } else {
+            self.codex_accounts.clone()
+        }
     }
 
     pub fn codex_home(&self) -> PathBuf {

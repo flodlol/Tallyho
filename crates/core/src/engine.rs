@@ -97,7 +97,9 @@ impl Engine {
             batches.push(collectors::claude::collect(&self.conn, &accounts));
         }
         if on("codex") {
-            batches.push(collectors::codex::collect(&self.conn, &self.cfg.codex_home()));
+            for a in self.cfg.codex_list() {
+                batches.push(collectors::codex::collect(&self.conn, &a.dir, &a.label));
+            }
         }
         if on("copilot") {
             batches.push(collectors::copilot::collect(&self.conn, &self.cfg.copilot_home()));
@@ -184,6 +186,14 @@ impl Engine {
         tx.commit()?;
         if provider == "claude" {
             for a in self.cfg.claude_accounts.iter_mut().filter(|a| a.label == old) {
+                a.label = new.to_string();
+            }
+        }
+        if provider == "codex" {
+            if self.cfg.codex_accounts.is_empty() {
+                self.cfg.codex_accounts = self.cfg.codex_list();
+            }
+            for a in self.cfg.codex_accounts.iter_mut().filter(|a| a.label == old) {
                 a.label = new.to_string();
             }
         }
