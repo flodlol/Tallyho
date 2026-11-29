@@ -12,7 +12,7 @@
     "autostart:default",
     "notification:default",
     "dialog:allow-open",
-    "opener:allow-open-url",
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] },
     "updater:default",
     "process:allow-restart"
   ]
