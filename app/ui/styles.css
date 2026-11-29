@@ -458,3 +458,7 @@ body.hide-money .money { filter: blur(7px); }
 .manual-split { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 14px; margin-top: 10px; }
 .manual-form details summary { cursor: pointer; font-size: 12px; color: var(--ink-2); }
 .manual-actions { display: flex; align-items: center; gap: 12px; }
+
+/* window dragging: no text selection on the grab areas */
+.top, .side { user-select: none; -webkit-user-select: none; }
+.top .status, .top h1 { cursor: default; }

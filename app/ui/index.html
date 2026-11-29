@@ -18,8 +18,8 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <aside class="side" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region><span id="brand-mark"></span><span data-tauri-drag-region>Tallyho</span></div>
+  <aside class="side">
+    <div class="brand"><span id="brand-mark"></span><span>Tallyho</span></div>
     <nav class="nav" id="nav" aria-label="Pages">
       <button data-page="overview" class="on">Overview</button>
       <button data-page="resets">Resets</button>
@@ -36,8 +36,8 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
   </aside>
 
   <div class="frame">
-    <header class="top" data-tauri-drag-region>
-      <h1 class="px" id="page-title" data-tauri-drag-region>Overview</h1>
+    <header class="top">
+      <h1 class="px" id="page-title">Overview</h1>
       <div class="filters" id="filters">
         <nav class="tabs" id="range" aria-label="Period">
           <button data-r="today">Today</button>
@@ -57,7 +57,7 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
           <option value="opencode">opencode</option>
         </select></label>
       </div>
-      <span class="grow" data-tauri-drag-region></span>
+      <span class="grow"></span>
       <button id="update-pill" class="btn primary update-pill" hidden></button>
       <span id="status" class="status" role="status"></span>
       <button id="refresh" class="iconbtn" title="Rescan logs and refetch limits" aria-label="Refresh"></button>

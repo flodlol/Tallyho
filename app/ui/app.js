@@ -1075,12 +1075,20 @@ $("#refresh").onclick = () => {
 if (T?.window) {
   const win = T.window.getCurrentWindow();
   // Frameless window: drag from any empty part of the top bar or the sidebar header.
-  const DRAG = ".top, .brand, .side-foot";
-  const INTERACTIVE = "button, select, input, a, label, .tabs, .winctl, [role=button]";
+  // Frameless window: one handler moves it from any empty part of the top bar
+  // or the sidebar (everything that isn't a control). Double-click maximizes.
+  const DRAG = ".top, .side";
+  const INTERACTIVE = "button, select, input, a, label, .tabs, .winctl, [role=button], .money";
+  const dragTarget = e => e.button === 0 && e.target.closest(DRAG) && !e.target.closest(INTERACTIVE);
   document.addEventListener("mousedown", e => {
-    if (e.button !== 0 || !e.target.closest(DRAG) || e.target.closest(INTERACTIVE)) return;
+    if (!dragTarget(e) || e.detail > 1) return;
     e.preventDefault();
-    if (e.detail === 2) win.toggleMaximize(); else win.startDragging();
+    win.startDragging().catch(() => { });
+  });
+  document.addEventListener("dblclick", e => {
+    if (!dragTarget(e)) return;
+    e.preventDefault();
+    win.toggleMaximize();
   });
   $("#winctl").hidden = false;
   $("#winctl").addEventListener("click", ev => {
