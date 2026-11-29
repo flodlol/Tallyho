@@ -1004,7 +1004,8 @@ async function renderAbout() {
     box.innerHTML = `<span><b>Tallyho ${esc(upd.version)}</b> is ready. You have ${esc(info.version)}.</span><span class="grow"></span><button class="btn primary" id="about-install">Install and restart</button>`;
     $("#about-install").onclick = () => installUpdate(upd);
   } else {
-    const u = await invoke("check_update");
+    // The updater reads the release feed (no API limit); fall back to the API only without it.
+    const u = T?.updater ? null : await invoke("check_update");
     box.innerHTML = `<span class="note">${u?.error ? esc(u.error) : `You're on the latest version (${esc(info.version)}).`}</span><span class="grow"></span><button class="btn" id="recheck">Check again</button>`;
     $("#recheck")?.addEventListener("click", renderAbout);
   }

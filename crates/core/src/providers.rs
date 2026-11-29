@@ -258,7 +258,33 @@ fn version_gt(a: &str, b: &str) -> bool {
     p(a) > p(b)
 }
 
+/// Remembers GitHub lookups in the data folder: the anonymous API allows 60
+/// requests an hour per network, so show the last good value when it says no.
+fn cached(key: &str, max_age_secs: u64, fetch: impl FnOnce() -> Option<serde_json::Value>) -> Option<serde_json::Value> {
+    let path = crate::paths::data_dir().join("github-cache.json");
+    let mut cache: serde_json::Map<String, serde_json::Value> =
+        std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let now = crate::model::now_ms();
+    if let Some(e) = cache.get(key) {
+        if now - e["at"].as_i64().unwrap_or(0) < (max_age_secs * 1000) as i64 {
+            return Some(e["v"].clone());
+        }
+    }
+    match fetch() {
+        Some(v) => {
+            cache.insert(key.into(), serde_json::json!({ "at": now, "v": v }));
+            let _ = std::fs::write(&path, serde_json::Value::Object(cache).to_string());
+            Some(v)
+        }
+        None => cache.get(key).map(|e| e["v"].clone()),
+    }
+}
+
 pub fn repo_stars(repo: &str) -> Option<u64> {
+    cached("stars", 3600, || fetch_stars(repo).map(serde_json::Value::from)).and_then(|v| v.as_u64())
+}
+
+fn fetch_stars(repo: &str) -> Option<u64> {
     let v: serde_json::Value = ureq::get(&format!("https://api.github.com/repos/{repo}"))
         .set("User-Agent", "tallyho")
         .timeout(std::time::Duration::from_secs(8))
@@ -271,6 +297,15 @@ pub fn repo_stars(repo: &str) -> Option<u64> {
 
 /// Public contributors of the repo (bots and AI assistants left out).
 pub fn repo_contributors(repo: &str) -> Vec<serde_json::Value> {
+    cached("contributors", 6 * 3600, || {
+        let list = fetch_contributors(repo);
+        (!list.is_empty()).then(|| serde_json::Value::Array(list))
+    })
+    .and_then(|v| v.as_array().cloned())
+    .unwrap_or_default()
+}
+
+fn fetch_contributors(repo: &str) -> Vec<serde_json::Value> {
     let Ok(resp) = ureq::get(&format!("https://api.github.com/repos/{repo}/contributors?per_page=30"))
         .set("User-Agent", "tallyho")
         .timeout(std::time::Duration::from_secs(8))
