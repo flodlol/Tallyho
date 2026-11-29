@@ -211,7 +211,17 @@ fn manual_delete(app: AppHandle, st: State<App>, id: String) -> Res<()> {
     Ok(())
 }
 
-/// macOS: show or hide the Dock icon right away (the menu bar item stays).
+/// macOS: show or hide the menu bar item right away.
+#[tauri::command]
+fn set_menubar(app: AppHandle, show: bool) {
+    #[cfg(target_os = "macos")]
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_visible(show);
+    }
+    let _ = (app, show);
+}
+
+/// macOS: show or hide the Dock icon right away.
 #[tauri::command]
 fn set_dock(app: AppHandle, show: bool) {
     #[cfg(target_os = "macos")]
@@ -305,7 +315,10 @@ fn main() {
     let lan_cell: Arc<OnceLock<Lan>> = Arc::new(OnceLock::new());
     let start_hidden = std::env::args().any(|a| a == "--hidden");
     #[allow(unused_variables)]
-    let show_in_dock = eng.lock().map(|g| g.cfg.show_in_dock).unwrap_or(true);
+    let (show_in_dock, show_in_menubar) = eng
+        .lock()
+        .map(|g| (g.cfg.show_in_dock || !g.cfg.show_in_menubar, g.cfg.show_in_menubar))
+        .unwrap_or((true, false));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
@@ -319,7 +332,7 @@ fn main() {
             Some(vec!["--hidden"]),
         ))
         .manage(App { eng: eng.clone(), lan: lan_cell.clone() })
-        .invoke_handler(tauri::generate_handler![repo_stars, repo_contributors, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink, manual_add, manual_list, manual_delete, set_dock])
+        .invoke_handler(tauri::generate_handler![repo_stars, repo_contributors, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink, manual_add, manual_list, manual_delete, set_dock, set_menubar])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(if show_in_dock { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });
@@ -346,6 +359,11 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            // macOS: the menu bar item is optional (off by default); Tallyho then lives in the Dock.
+            #[cfg(target_os = "macos")]
+            if let Some(tray) = app.tray_by_id("main") {
+                let _ = tray.set_visible(show_in_menubar);
+            }
 
             if !start_hidden {
                 show_main(&handle);

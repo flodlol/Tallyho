@@ -137,6 +137,9 @@ pub struct Config {
     /// macOS: also show Tallyho in the Dock (it is always in the menu bar).
     #[serde(default = "yes")]
     pub show_in_dock: bool,
+    /// macOS: show the menu bar item (off by default). Windows always has its tray icon.
+    #[serde(default)]
+    pub show_in_menubar: bool,
 }
 
 fn default_gh_cmd() -> String {
@@ -191,6 +194,7 @@ impl Config {
             disabled_providers: vec![],
             ignored_claude_dirs: vec![],
             show_in_dock: true,
+            show_in_menubar: false,
         }
     }
 
