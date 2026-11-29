@@ -7,6 +7,7 @@ pub mod collectors;
 pub mod config;
 pub mod db;
 pub mod engine;
+pub mod lan;
 pub mod limits;
 pub mod model;
 pub mod notify;

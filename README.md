@@ -46,7 +46,7 @@ No accounts. No uploads. No tracking.
 - **Projects and models** — Usage grouped by GitHub `owner/repo` and by model, valued at public API prices
 - **Activity** — A year of daily usage, a week × hour grid, streaks, and where your tokens went
 - **Multiple accounts** — Claude (incl. ccam profiles) and Codex accounts are found automatically
-- **All your devices** — Point every computer at the same synced folder to see per-device and combined totals
+- **All your devices** — Link your computers over Wi-Fi once (compare a 6-digit code); they share usage whenever they are on the same network
 - **Widgets** — Windows 11 Widget Board and macOS desktop widgets, plus a tray / menu-bar total
 - **Updates itself** — Signed updates from GitHub releases, installed with one click
 - **Light and dark** — Follows your system
@@ -139,7 +139,7 @@ Logs are read incrementally (byte offsets for JSONL, row cursors for SQLite), de
 
 - No accounts, no analytics, no telemetry
 - The only network calls are the providers' own usage endpoints (with your existing logins), the price list, and the update check
-- Multi-device sync goes through a folder you already sync yourself
+- Devices link directly over your local network: linking is a key exchange confirmed with a code on both screens, and every sync is signed and encrypted with that key. A shared folder you already sync is the alternative.
 
 ---
 

@@ -68,6 +68,7 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
       </div>
     </header>
 
+    <div class="lan-banner" id="lan-banner" hidden></div>
     <main id="main">
       <!-- ============================== OVERVIEW -->
       <section class="page ov" data-page="overview">
@@ -211,12 +212,20 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
       <!-- ============================== SETTINGS -->
       <section class="page" data-page="settings" hidden>
         <form id="settings-form" class="settings" autocomplete="off">
+          <div class="set set-devices">
+            <h2 class="px">Devices</h2>
+            <small>Open Tallyho on your other computer on the same Wi-Fi and it shows up here. Link it once; after that they share usage automatically whenever they're on the same network.</small>
+            <div id="lan"></div>
+            <details class="other-sync">
+              <summary>Not on the same network often? Sync through a shared folder instead</summary>
+              <label class="field"><span>Sync folder</span>
+                <span class="inline"><input name="sync_dir" placeholder="C:\Users\you\OneDrive" /><button type="button" class="btn" id="pick-sync">Browse</button></span>
+                <small>Pick a folder OneDrive, iCloud Drive, Dropbox or Syncthing already syncs, the same one on every device.</small></label>
+            </details>
+          </div>
           <div class="set">
             <h2 class="px">This device</h2>
             <label class="field"><span>Device name</span><input name="device_name" /></label>
-            <label class="field"><span>Sync folder</span>
-              <span class="inline"><input name="sync_dir" placeholder="C:\Users\you\OneDrive" /><button type="button" class="btn" id="pick-sync">Browse</button></span>
-              <small>Use a folder that OneDrive, iCloud Drive, Dropbox or Syncthing already syncs, and pick the same one on every device. Each device writes its own file there, and every device shows all of them combined.</small></label>
             <label class="check"><input type="checkbox" id="autostart" /> Start Tallyho when I log in</label>
           </div>
           <div class="set">

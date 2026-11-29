@@ -55,6 +55,14 @@ CREATE TABLE IF NOT EXISTS session_meta(
   PRIMARY KEY(provider, session_id)
 );
 CREATE TABLE IF NOT EXISTS session_accounts(session_id TEXT PRIMARY KEY, account TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS peers(
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  key BLOB NOT NULL,
+  addr TEXT,
+  cursor INTEGER NOT NULL DEFAULT 0,
+  last_sync INTEGER
+);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 "#;
 

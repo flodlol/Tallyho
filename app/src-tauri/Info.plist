@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Wi-Fi linking: macOS asks for local network access the first time. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Tallyho finds and syncs with your other devices running Tallyho on this network.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_tallyho._tcp</string>
+  </array>
+</dict>
+</plist>
