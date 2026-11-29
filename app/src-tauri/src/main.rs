@@ -115,6 +115,11 @@ async fn check_update() -> Value {
 
 const REPO: &str = "flodlol/tallyho";
 
+#[tauri::command]
+async fn repo_contributors() -> Value {
+    json!(tauri::async_runtime::spawn_blocking(|| tallyho_core::providers::repo_contributors(REPO)).await.unwrap_or_default())
+}
+
 /// GitHub stars for the About page (None when offline).
 #[tauri::command]
 async fn repo_stars() -> Option<u64> {
@@ -314,7 +319,7 @@ fn main() {
             Some(vec!["--hidden"]),
         ))
         .manage(App { eng: eng.clone(), lan: lan_cell.clone() })
-        .invoke_handler(tauri::generate_handler![repo_stars, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink, manual_add, manual_list, manual_delete, set_dock])
+        .invoke_handler(tauri::generate_handler![repo_stars, repo_contributors, dashboard, sessions, session_calls, providers, detect_accounts, rename_account, app_info, check_update, snapshot, get_config, save_config, refresh, lan_status, lan_link, lan_accept, lan_decline, lan_unlink, manual_add, manual_list, manual_delete, set_dock])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(if show_in_dock { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });

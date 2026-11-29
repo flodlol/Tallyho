@@ -268,3 +268,22 @@ pub fn repo_stars(repo: &str) -> Option<u64> {
         .ok()?;
     v["stargazers_count"].as_u64()
 }
+
+/// Public contributors of the repo (bots and AI assistants left out).
+pub fn repo_contributors(repo: &str) -> Vec<serde_json::Value> {
+    let Ok(resp) = ureq::get(&format!("https://api.github.com/repos/{repo}/contributors?per_page=30"))
+        .set("User-Agent", "tallyho")
+        .timeout(std::time::Duration::from_secs(8))
+        .call()
+    else {
+        return vec![];
+    };
+    let list: Vec<serde_json::Value> = resp.into_json().unwrap_or_default();
+    list.into_iter()
+        .filter(|c| {
+            let login = c["login"].as_str().unwrap_or("").to_lowercase();
+            c["type"].as_str() != Some("Bot") && !login.contains("claude") && !login.ends_with("[bot]")
+        })
+        .map(|c| serde_json::json!({ "login": c["login"], "avatar": c["avatar_url"], "url": c["html_url"] }))
+        .collect()
+}
