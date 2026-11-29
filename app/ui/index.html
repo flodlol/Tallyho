@@ -58,6 +58,7 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
         </select></label>
       </div>
       <span class="grow" data-tauri-drag-region></span>
+      <button id="update-pill" class="btn primary update-pill" hidden></button>
       <span id="status" class="status" role="status"></span>
       <button id="refresh" class="iconbtn" title="Rescan logs and refetch limits" aria-label="Refresh"></button>
       <div class="winctl" id="winctl" hidden>
@@ -135,7 +136,10 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
         <div class="sess">
           <div class="sess-list">
             <div class="sess-tools">
-              <label class="search"><span id="search-icon"></span><input id="search" type="search" placeholder="Search prompts, projects, models, branches" /></label>
+              <label class="search"><span id="search-icon"></span><input id="search" type="search" placeholder="Search prompts, projects, models" aria-label="Search sessions" /></label>
+            </div>
+            <div class="sess-filters">
+              <div class="chips" id="sess-chips"></div>
               <label class="pick small"><select id="sess-sort" aria-label="Sort sessions">
                 <option value="recent">Recent</option>
                 <option value="tokens">Most tokens</option>
@@ -144,7 +148,6 @@ FORM: instrument readout / meter display, staged as one continuous panel divided
                 <option value="length">Longest</option>
               </select></label>
             </div>
-            <div class="chips" id="sess-chips"></div>
             <div class="sess-scroll" id="sess-items"></div>
           </div>
           <div class="sess-detail" id="sess-detail"></div>

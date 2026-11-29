@@ -399,3 +399,30 @@ small { color: var(--ink-2); font-size: 12px; max-width: 72ch; }
 .prov { grid-template-columns: 240px minmax(0, 1fr); }
 .acct { grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) auto minmax(150px, auto) auto; }
 .prov-add { margin-top: 8px; }
+
+/* ---------------------------------------------------------------- session list, tidied */
+.sess-list { background: var(--side); }
+.sess-tools { padding: 14px 16px 8px; }
+.search { align-items: center; }
+.search span { top: 50%; transform: translateY(-50%); line-height: 0; }
+.search input { height: 32px; padding-left: 30px; width: 100%; }
+.sess-filters { display: flex; align-items: flex-start; gap: 10px; padding: 0 16px 12px; border-bottom: 1px solid var(--rule); }
+.sess-filters .chips { padding: 0; border: 0; flex: 1; }
+.sess-filters .pick select { height: 26px; }
+.sess-day { background: var(--side); border-bottom: 1px solid var(--rule); padding: 12px 16px 7px; }
+.sess-item { border-left: 0; position: relative; padding: 11px 16px 11px 18px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 50%, transparent); }
+.sess-item.on { background: var(--ground); }
+.sess-item.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ink); }
+.sess-item .m { margin-top: 2px; }
+.sess-scroll { scrollbar-gutter: stable; }
+
+/* ---------------------------------------------------------------- update + about extras */
+.update-pill { font-size: 12px; padding: 4px 10px; }
+.made { margin: 26px 0 0; font-size: 12px; color: var(--ink-2); }
+.made a, .credits a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.made a:hover, .credits a:hover { color: var(--ink-2); }
+.star { display: inline-flex; align-items: stretch; border: 1px solid var(--ink-2); padding: 0; }
+.star span { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; font-size: 12px; }
+.star b { font-family: var(--px); font-size: 11px; font-weight: 400; -webkit-font-smoothing: none; border-left: 1px solid var(--ink-2); padding: 0 10px; display: inline-flex; align-items: center; }
+.star:hover { background: var(--hover); }
+.star svg { fill: currentColor; shape-rendering: crispEdges; display: block; }

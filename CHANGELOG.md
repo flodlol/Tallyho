@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Tallyho now updates itself: signed builds from GitHub releases, with an "Update to x.y.z" button in the top bar and on the About page.
+- About: links to the projects Tallyho builds on, "Made by flodol.dev", and a Star on GitHub button with the live star count.
+- Sessions: cleaner list with search on its own row, filters and sort below it, and a clearer selected session.
+- README with a screenshot and install guide.
+
 ## 0.1.1
 
 - Overview: resets now run the full height of the window; the year grid spans its column.
