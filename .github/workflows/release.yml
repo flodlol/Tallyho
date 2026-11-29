@@ -97,7 +97,7 @@ jobs:
         with:
           projectPath: app
           releaseId: ${{ needs.create-release.outputs.id }}
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
 
   macos:
     needs: create-release
@@ -151,7 +151,7 @@ jobs:
         with:
           projectPath: app
           releaseId: ${{ needs.create-release.outputs.id }}
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
           args: --target ${{ matrix.target }} ${{ env.EXTRA_TAURI_ARGS }}
 
       # Fails the job (the release stays a draft) unless the shipped app is
