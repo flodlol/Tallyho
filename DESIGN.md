@@ -88,3 +88,6 @@ Square. 0 radius on every element, including inputs and buttons. Data marks are 
 - Don't add cards, shadows, rounded corners, gradients or glass.
 - Don't use the pixel font off its 11px grid or for long prose.
 - Don't color text with tool hues; pair a colored square with ink text.
+
+## Website (site/): "Arrivals"
+The marketing page extends Meter into a station concourse. The page ground follows the system theme; every data display is a dark LED board in both themes (like the tooltip): `#0c0d0e` panel, `#1b1c1f` tiles with a 1px seam, warm `#efece2` LED ink, amber `#f0b429` for board chrome only, dark tool hues as lamps. Text on boards is split-flap tiles in Departure Mono (22px, 11px under 680px) that riffle and settle; changed characters flip (110ms, 3 steps). The background is a fixed dot-matrix of 4px cells on a 16px pitch whose cells light in tool hues and fade. Motion is stepped, never smooth easing on data; everything renders final without JavaScript and holds still under reduced motion. Boards may carry an offset soft shadow (they are physical objects); nothing else does. All example data is labelled as an example.
