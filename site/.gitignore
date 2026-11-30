@@ -4,3 +4,4 @@ out
 next-env.d.ts
 *.tsbuildinfo
 AGENTS.md
+public/app
