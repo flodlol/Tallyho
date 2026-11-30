@@ -2,7 +2,9 @@
   "name": "tallyho-site",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-app.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-app.mjs",
     "build": "next build"
   },
   "dependencies": {
