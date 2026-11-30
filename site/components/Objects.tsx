@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Logo } from "./Logo";
 import { reducedMotion, useInView } from "./motion";
 
 /** A macOS notification, the way Tallyho sends one at 90%. Slides in once the hero is in view. */
@@ -18,7 +19,7 @@ export function Notification() {
 
   return (
     <div className={`note-os${shown ? " in" : ""}`} ref={ref} role="img" aria-label="Notification: Claude main is at 92% of its 5-hour limit">
-      <img src="/logo.png" alt="" width={34} height={34} />
+      <Logo size={34} />
       <div>
         <div className="note-top"><b>Tallyho</b><span>now</span></div>
         <div className="note-title">Claude main is at 92%</div>
@@ -40,7 +41,7 @@ export function Widget() {
   return (
     <div className="widget" role="img" aria-label="Tallyho widget on the Windows Widget Board">
       <div className="widget-head">
-        <img src="/logo.png" alt="" width={16} height={16} />
+        <Logo size={16} />
         <span>Tallyho</span>
         <span className="widget-dots">···</span>
       </div>
