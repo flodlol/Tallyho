@@ -3,7 +3,7 @@
   <h1>Tallyho</h1>
   <p>A small, local-first desktop app that tracks every token you spend across Claude Code, Codex, Gemini, Copilot and opencode.<br> All your accounts and computers in one place, and it tells you when your limits come back.</p>
 
-[![Download](https://img.shields.io/github/v/release/flodlol/tallyho?style=flat-square&label=Download&color=brightgreen)](https://github.com/flodlol/tallyho/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE) [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri)](https://tauri.app/) [![Windows | macOS](https://img.shields.io/badge/Windows%20%7C%20macOS-desktop-blue?style=flat-square)](#getting-started) [![No Tracking](https://img.shields.io/badge/No-Tracking-red?style=flat-square)](#privacy)
+[![Download](https://img.shields.io/github/v/release/flodlol/Tallyho?style=flat-square&label=Download&color=brightgreen)](https://github.com/flodlol/Tallyho/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE) [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri)](https://tauri.app/) [![Windows | macOS](https://img.shields.io/badge/Windows%20%7C%20macOS-desktop-blue?style=flat-square)](#getting-started) [![No Tracking](https://img.shields.io/badge/No-Tracking-red?style=flat-square)](#privacy)
 
 </div>
 
@@ -69,7 +69,7 @@ No accounts. No uploads. No tracking.
 
 ### Download
 
-Grab the latest build from [Releases](https://github.com/flodlol/tallyho/releases/latest):
+Grab the latest build from [Releases](https://github.com/flodlol/Tallyho/releases/latest):
 
 - **Windows** — `Tallyho_x.y.z_x64-setup.exe`
 - **macOS** — the `.dmg` for your Mac (Apple Silicon: `aarch64`, Intel: `x64`)
@@ -93,7 +93,7 @@ Then open the Widget Board (Win+W) → **+** → Tallyho.
 
 ```bash
 # Clone the repo
-git clone https://github.com/flodlol/tallyho.git
+git clone https://github.com/flodlol/Tallyho.git
 cd tallyho
 
 # Start the app
