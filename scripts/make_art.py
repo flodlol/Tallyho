@@ -1,4 +1,4 @@
-"""Generates Tallyho's logo and widget artwork (crisp pixel art, centered).
+"""Generates Tallyho's logo and widget artwork (rounded app-icon tile, centered).
 
     python scripts/make_art.py
 
@@ -14,35 +14,57 @@ GROUND, INK, EMPTY = "#141414", "#ecece8", "#26282b"
 TOOLS = {"claude": "#e07a52", "codex": "#4a95ea", "opencode": "#1db39c", "copilot": "#a07ef0", "gemini": "#e2659c"}
 
 
-def logo(size, bg=True, empty=True, margin=0.16):
-    """Six columns × six rows of square cells, centered on a square canvas."""
-    img = Image.new("RGBA", (size, size), GROUND if bg else (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+# App-icon shape, shared with Tagbridge: a rounded square inset 40/1024 with a 220/1024 corner,
+# on a soft vertical gradient. The meter cells are rounded too.
+TOP, BOTTOM = (46, 47, 51), (17, 17, 19)
+INSET, CORNER, CELL_R = 40 / 1024, 220 / 1024, 0.26
+TRACK = (255, 255, 255, 24)        # empty cells: faint white, even on the gradient
+
+
+def _grid(size, margin):
     inner = size * (1 - 2 * margin)
     pitch = inner / 6
-    cell = pitch * 0.78
+    cell = pitch * 0.8
     off = (size - (5 * pitch + cell)) / 2          # exact centering
-    for c, h in enumerate(HEIGHTS):
-        for r in range(6):
-            x = off + c * pitch
-            y = off + (5 - r) * pitch
-            if r < h:
-                d.rectangle([round(x), round(y), round(x + cell) - 1, round(y + cell) - 1], fill=INK)
-            elif empty:
-                d.rectangle([round(x), round(y), round(x + cell) - 1, round(y + cell) - 1], fill=EMPTY)
-    return img
+    return pitch, cell, off
 
 
-def svg(size=1024, margin=0.16):
-    inner = size * (1 - 2 * margin)
-    pitch = inner / 6
-    cell = pitch * 0.78
-    off = (size - (5 * pitch + cell)) / 2
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">', f'<rect width="{size}" height="{size}" fill="{GROUND}"/>']
+def logo(size, bg=True, empty=True, margin=0.2):
+    """Six columns x six rows of rounded cells on a rounded-square tile. Drawn at 4x, then downscaled."""
+    S = size * 4
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    if bg:
+        grad = Image.new("RGBA", (S, S))
+        gd = ImageDraw.Draw(grad)
+        for y in range(S):
+            t = y / S
+            gd.line([(0, y), (S, y)], fill=tuple(int(TOP[i] * (1 - t) + BOTTOM[i] * t) for i in range(3)) + (255,))
+        mask = Image.new("L", (S, S), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((S * INSET, S * INSET, S * (1 - INSET), S * (1 - INSET)), radius=S * CORNER, fill=255)
+        img.paste(grad, (0, 0), mask)
+    cells = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(cells)
+    pitch, cell, off = _grid(S, margin)
     for c, h in enumerate(HEIGHTS):
         for r in range(6):
-            fill = INK if r < h else EMPTY
-            out.append(f'<rect x="{off + c * pitch:.1f}" y="{off + (5 - r) * pitch:.1f}" width="{cell:.1f}" height="{cell:.1f}" fill="{fill}"/>')
+            if r < h or empty:
+                x, y = off + c * pitch, off + (5 - r) * pitch
+                d.rounded_rectangle((x, y, x + cell, y + cell), radius=cell * CELL_R, fill=INK if r < h else (TRACK if bg else EMPTY))
+    img.alpha_composite(cells)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def svg(size=1024, margin=0.2):
+    pitch, cell, off = _grid(size, margin)
+    i, w, rr = size * INSET, size * (1 - 2 * INSET), size * CORNER
+    top, bottom = ("#%02x%02x%02x" % TOP), ("#%02x%02x%02x" % BOTTOM)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">',
+           f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/></linearGradient></defs>',
+           f'<rect x="{i:.1f}" y="{i:.1f}" width="{w:.1f}" height="{w:.1f}" rx="{rr:.1f}" fill="url(#g)"/>']
+    for c, h in enumerate(HEIGHTS):
+        for r in range(6):
+            fill = f'fill="{INK}"' if r < h else f'fill="#ffffff" fill-opacity="{TRACK[3] / 255:.2f}"'
+            out.append(f'<rect x="{off + c * pitch:.1f}" y="{off + (5 - r) * pitch:.1f}" width="{cell:.1f}" height="{cell:.1f}" rx="{cell * CELL_R:.1f}" {fill}/>')
     out.append("</svg>")
     return "\n".join(out)
 
@@ -141,7 +163,7 @@ def main():
     assets = ROOT / "widgets/windows/TallyhoWidgets/Assets"
     assets.mkdir(parents=True, exist_ok=True)
     for name, size in [("StoreLogo.png", 50), ("Square44x44Logo.png", 44), ("Square150x150Logo.png", 150), ("ProviderIcon.png", 64)]:
-        logo(size * 4).resize((size, size), Image.LANCZOS).save(assets / name)
+        logo(size).save(assets / name)
     for kind in ["Overview", "Resets", "NextReset", "Today"]:
         preview(kind).save(assets / f"Screenshot{kind}.png")
     old = assets / "Screenshot.png"
